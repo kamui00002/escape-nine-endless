@@ -126,3 +126,6 @@ __pycache__/
 
 # 旧Swift版(2Dドット絵)素材アーカイブ — 今後読まない / 追跡しない (2026-07-20 reorg)
 marketing/_ARCHIVE_swift-v1/
+
+# 生成した完成動画(重い)は追跡しない。ソース(end_card.png/py)のみ追跡
+marketing/current-unity/video/*.mp4
