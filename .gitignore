@@ -123,3 +123,6 @@ security-reports/
 # Python キャッシュ
 __pycache__/
 *.pyc
+
+# 旧Swift版(2Dドット絵)素材アーカイブ — 今後読まない / 追跡しない (2026-07-20 reorg)
+marketing/_ARCHIVE_swift-v1/

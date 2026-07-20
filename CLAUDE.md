@@ -115,6 +115,14 @@ let spacing = ResponsiveLayout.verticalSpacing(for: geometry)
 - main への直接コミットは避ける
 
 
+## マーケ素材の 旧/新 分離（2026-07-20 reorg）⭐️
+
+広告・ストアスクショの素材は **新 Unity 版（3D 盤面）** 用のみを使う。旧 Swift 版（2Dドット絵）素材は archive 済み・**読み込まない**。
+
+- 🟢 新（正）: `marketing/current-unity/`（`prompt/` 新Seedanceプロンプト・`video/` 新動画・`refs/` 参照）＋ `marketing/screenshot-gen/`（Unity 生スクショ・完成スクショ・生成ツール本体、移動禁止）
+- 🗄️ 旧（読まない）: `marketing/_ARCHIVE_swift-v1/`（gitignore 済み。旧 `screenshots/`・`promo-video`・`seedance-prompts` v4/v5/v5c・`ad-assets`・`generated_imgs`）
+- ⚪️ 例外: Swift ソース `EscapeNine-endless-/` は archive せず「参照専用（Unity版のパリティ正本・Xcode 参照）」。キャラのドット絵スプライトは新 Unity 版も流用する共有素材。
+
 ## スコープ補足（iOS共通ルール）
 > 本 repo は共通 iOS ルール~/.claude/CLAUDE-ios.md を使わず、独自系統（MVVM + Combine /docs/DEVELOPMENT_SWIFT.md）で運用する。共通ルールの改善は必要時に手動で取り込む。
 
