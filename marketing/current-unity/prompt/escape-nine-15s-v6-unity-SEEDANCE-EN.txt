@@ -1,0 +1,28 @@
+=== ESCAPE NINE — 15s PROMO v6 (UNITY 3D) — English instructions ===
+Upload 5 reference images in THIS order (Seedance names them @Image1..@Image5 by upload order):
+@Image1 = 1_home_63.png    (home screen, personal best "63")
+@Image2 = 2_board_low.png  (low-floor 3D board)
+@Image3 = 3_board_high.png (high-floor 3D board, fog + collapse traps)
+@Image4 = 4_hero.png       (HERO sprite: blonde, blue cape, silver sword)
+@Image5 = 5_oni.png        (ONI sprite: red demon, gold horns)
+
+ABSOLUTE RULES:
+1. Characters: HERO = @Image4, ONI = @Image5. Never duplicate the hero; never give the oni a blue cape; never render the hero as a red-horned demon.
+2. The board MUST match @Image2/@Image3: a 3D isometric dungeon board with raised tiles (side thickness, cast shadows, shallow depth of field, warm lighting). NEVER a flat 2D pixel grid.
+3. Grid is EXACTLY 3x3 = 9 cells. Coords (row,col): (1,1)(1,2)(1,3)/(2,1)(2,2)(2,3)/(3,1)(3,2)(3,3). Never 12 or 4x4.
+4. Movement is ONLY the 4 cardinal directions (UP/DOWN/LEFT/RIGHT). NO diagonal. Dash = exactly 2 cells in ONE cardinal direction in a single turn (never 1+1 cornering).
+5. The hero ALWAYS escapes, is NEVER caught, and never shares a cell with the oni. End in TRIUMPH. No defeat/capture.
+6. The hero NEVER enters an X (collapse) cell.
+7. Transitions: ONLY soft cross-fades (0.5s). No whip pans / glitches / hard cuts.
+8. Keep ALL on-screen Japanese UI text EXACTLY as shown in the reference images. Do NOT invent, translate, or garble any text. The only added text allowed is the Japanese clear callout "階層クリア！" (S5) and the "App Storeで無料ダウンロード" badge (S5).
+
+SCENES (15s total, each scene >= 2s, do not skip any):
+S1 HOME (0.0-2.5s, @Image1): Warm dark-brown background. Glowing gold "ESCAPE NINE" title + cream "Endless Dungeon"; the pixel hero (blue cape) with the "勇者" label; the gold-highlighted button "冒険を始める"; a "デイリーチャレンジ" row with a red "NEW" badge; the menu buttons. Keep the "最高到達階層 63" number subtly visible at the bottom. Camera: slow dolly-in (<=2%/s) toward the "冒険を始める" button. 2.0-2.3s a finger taps it; 2.3-2.5s gold radial ripple (0.3s) -> cross-fade.
+S2 LOW FLOOR (2.5-6.0s, @Image2): HUD "階層 1 | BPM 70 | 速度 Slow". Gold countdown ring 3->2->1->GO (0.3s each). Hero at (2,2), oni at (3,1). TURN 1: hero UP (2,2)->(1,2), oni UP (3,1)->(2,1). TURN 2: hero RIGHT (1,2)->(1,3), oni RIGHT (2,1)->(2,2). Gold linear motion trails (0.2s/move). Cardinal only.
+S3 ESCALATE (6.0-9.0s): Montage from low to high floor (@Image2 -> @Image3), 0.4s per floor, BPM accelerating 70->164. Fog vignette and X (collapse) cells increase. Tension rises.
+S4 HIGH FLOOR + DASH (9.0-13.0s, @Image3): HUD "階層 80 | BPM 164 | 速度 Fast", "ターン 7/12", "ダッシュ 3/3". X cells pulse red (1.5s cycle, +-10%). The dash button flashes gold (3Hz) -> DASH: the hero moves exactly 2 cells in one direction (elongated gold trail), ending 2 cells away from the oni (maximum safe distance).
+S5 CLEAR + LOGO (13.0-15.0s): Gold light burst (0.3s) -> "階層クリア！" gold text -> floor counter +1 -> pull back (<=4%/s) -> black background with the gold "ESCAPE NINE" logo + "App Storeで無料ダウンロード" badge fading in (0.3s).
+
+STYLE: Pixel-art characters (@Image4/@Image5) composited onto a 3D isometric dungeon board. 4 dominant warm colors: #2c1810 (base) / #daa520 (gold borders) / #ffd700 (highlights) / #ff6347 (X-cell red). Raised tiles (side thickness + cast shadows), floating red embers/particles, fog vignette on outer cells. Cinematic mobile-screen-capture look. BPM-synced pulses ONLY on the S2/S4 board. Gold particles ONLY in S5.
+
+FORBIDDEN — DO NOT RENDER: flat 2D pixel grid / any diagonal movement / a cell count other than 9 / hero and oni sharing a cell / hero on an X cell / defeat, game-over, or capture flash / hero shrinking or turning gray / two heroes / oni as a blue-caped knight / hero as a red-horned demon / a "Development Build" watermark / vague verbs without amplitude+timing (no "pulse"/"shimmer"/"bounce" without numbers) / camera faster than a slow <=2%/s push-pull / palette drift from the 4 dominant colors / particles outside S5 / characters floating off the board cells / inventing or translating any on-screen Japanese text.
