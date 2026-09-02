@@ -111,8 +111,8 @@ let spacing = ResponsiveLayout.verticalSpacing(for: geometry)
 
 ## Git 運用
 
-- コンベンショナルコミット（feat:, fix:, docs:, test:, refactor:, chore:）／日本語メッセージ
-- main への直接コミットは避ける
+- 共通ルールは `~/.claude/rules/workflow.md` §Git 運用 に従う（全プロジェクトで自動ロード）。
+- コミットメッセージは日本語
 
 
 ## マーケ素材の 旧/新 分離（2026-07-20 reorg）⭐️
