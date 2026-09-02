@@ -1,3 +1,9 @@
+---
+paths:
+  - "unity/**/*.cs"
+  - "EscapeNine-endless-/EscapeNine-endless-/Services/DailyChallengeService.swift"
+---
+
 # デイリーシード決定論仕様（凍結）⭐️
 
 デイリーチャレンジは「同じ日付なら iOS でも Unity でも同一チャレンジ」が成立要件。以下は両実装で **bit 単位一致を確認済み**（2026-07-13 監査）の正本仕様。**この定数・式を変える変更は原則却下**（変えると当日中のプラットフォーム間で別チャレンジになり、過去のシェア記録とも矛盾する）。

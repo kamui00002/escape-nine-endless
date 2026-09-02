@@ -1,3 +1,9 @@
+---
+paths:
+  - "unity/**/*.cs"
+  - "EscapeNine-endless-/EscapeNine-endless-/**/*.swift"
+---
+
 # Swift↔C# 1:1 パリティ規約 ⭐️
 
 **正本は Swift**（`EscapeNine-endless-/EscapeNine-endless-/`）。Unity 版は挙動をこれに一致させる。意図的に変える場合は `unity/PARITY_GAPS.md` に記録してから。
