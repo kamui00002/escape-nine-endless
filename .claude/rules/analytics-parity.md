@@ -1,6 +1,6 @@
 # 分析イベント規約（iOS↔Unity）⭐️
 
-グローバル規約 `~/.claude/rules/analytics-instrumentation.md` の 5 原則（リリース前計装・単一ファサード・命名固定・PII 禁止・重複禁止）を本 repo に適用したもの。
+グローバル規約 `~/.claude/skills/audit-analytics/references/analytics-instrumentation-rules.md` の 5 原則（リリース前計装・単一ファサード・命名固定・PII 禁止・重複禁止）を本 repo に適用したもの。
 
 ## 送信経路（単一ファサード厳守）
 
