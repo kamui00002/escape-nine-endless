@@ -1,10 +1,10 @@
 {
   "permissions": {
     "deny": [
-      "Write(./docs/**)",
-      "Write(README.md)",
-      "Write(./README.md)",
-      "Write(CHANGELOG.md)",
+      "Edit(./docs/**)",
+      "Edit(README.md)",
+      "Edit(./README.md)",
+      "Edit(CHANGELOG.md)",
       "Read(./DerivedData/**)",
       "Read(./EscapeNine-endless-/DerivedData/**)",
       "Read(./EscapeNine-endless-/build/**)",
