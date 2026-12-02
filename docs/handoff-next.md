@@ -56,12 +56,14 @@ xcodebuild -scheme EscapeNine-endless- -destination 'id=5B405E6E-0F9F-4715-A97C-
   | `face_hero_cheer` | 階層クリア、JUST |
   | `face_red_oni_normal` | 盤面の赤鬼(通常) |
   | `face_red_oni_fall` | ニアミスで空振りしたとき |
+  | `face_blue_oni_glare` / `_fall` / `_chomp` / `_smug` | 青鬼: にらむ(隣接時)/ 空振り / パクッ / 得意顔。通常顔は未作成 |
+  | `face_skeleton_glare` / `_fall` | 骸骨: にらむ / 空振り。通常顔、パクッ、得意顔は未作成 |
 
 - 顔アイコンの組み込みでやること:
   - 盤面(`GridCellView` の `playerSprite` / `enemySprite`)は顔アイコンを表示し、全身はホーム、キャラ選択、リザルトで使う。
   - 表情は状況で切り替える。アセット名は `face_<キャラ>_<表情>`。該当する表情が無ければ `face_<キャラ>_normal`、それも無ければ全身の絵に戻す(顔アイコンが未作成のキャラがあるため)。
   - `OnboardingTutorialView` は `Image("hero")` / `Image("red_oni")` を直書きしている。
-- まだ無い絵(ユーザーが ChatGPT で作成中): 赤鬼の `glare`(作り直し)、`chomp`(パクッ)、`smug`(得意顔)。盗賊、魔法使い、エルフ、ナイト、青鬼、骸骨、ドラゴンの `normal`。届いたら 256px に縮小して同じ命名で追加する。
+- まだ無い絵(ユーザーが ChatGPT で作成中): 赤鬼の `glare`(作り直し)、`chomp`、`smug`。骸骨の `chomp`、`smug`。ドラゴンの表情一式。盗賊、魔法使い、エルフ、ナイト、青鬼、骸骨、ドラゴンの `normal`。届いたら 256px に縮小して同じ命名で追加する。
 
 ### 4. 2 か月目: ゲームの中身
 
