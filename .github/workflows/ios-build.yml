@@ -1,0 +1,61 @@
+# シミュレータ向けにビルドが通るかだけを確かめる (署名なし、アップロードなし)。
+# Secrets.xcconfig はリポジトリに無いので、見本をコピーしたダミーで代用する。
+name: iOS Build
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'EscapeNine-endless-/**'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode のバージョン
+        run: xcodebuild -version
+
+      - name: ダミーの Secrets.xcconfig を用意
+        working-directory: EscapeNine-endless-
+        run: cp Secrets.xcconfig.example Secrets.xcconfig
+
+      - name: ビルド
+        working-directory: EscapeNine-endless-
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project EscapeNine-endless-.xcodeproj \
+            -scheme EscapeNine-endless- \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|^\*\*" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: エラーの抜粋
+        if: failure()
+        working-directory: EscapeNine-endless-
+        run: |
+          grep -n -E "error:" build.log | sort -u | head -100 || true
+          tail -60 build.log
+
+      - name: ログを保存
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: EscapeNine-endless-/build.log
+          if-no-files-found: ignore
