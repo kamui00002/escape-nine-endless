@@ -81,6 +81,11 @@ struct ResponsiveLayout {
     }
 
     // ビートインジケーターサイズ（外枠リング）
+    /// リザルトに出す「負けた瞬間の盤面」の一辺
+    static func resultBoardSize(for geometry: GeometryProxy) -> CGFloat {
+        min(geometry.size.width * 0.34, geometry.size.height * 0.18)
+    }
+
     static func beatIndicatorSize(for geometry: GeometryProxy) -> CGFloat {
         return gridCellSize(for: geometry) * 0.75
     }

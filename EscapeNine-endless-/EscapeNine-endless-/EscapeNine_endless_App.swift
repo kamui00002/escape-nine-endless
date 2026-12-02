@@ -95,8 +95,8 @@ struct EscapeNine_endless_App: App {
                     await purchaseManager.initialize()
                     // Game Center認証
                     gameCenterService.authenticate()
-                    // Sprint 2 F2: ローカル通知許可リクエスト (抜かれ通知用)
-                    await NotificationService.shared.requestPermission()
+                    // 通知の許可は起動時には頼まない。
+                    // 初めて自己ベストを更新した直後に ResultView から頼む。
                 }
         }
     }

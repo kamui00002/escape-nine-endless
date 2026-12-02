@@ -27,6 +27,17 @@ enum DefeatReason {
     case timeOut        // 時間切れ（移動しなかった）
 }
 
+/// 負けた瞬間の盤面。リザルトで「どう動いて、どこなら助かったか」を見せるために残す。
+struct DefeatSnapshot: Equatable {
+    let playerFrom: Int
+    let playerTo: Int
+    let enemyFrom: Int
+    let enemyTo: Int
+    let disappeared: Set<Int>
+    /// このターンに選んでいれば助かったマス（時間切れのときは空）
+    let safeCells: Set<Int>
+}
+
 enum SpecialRule {
     case none
     case fog

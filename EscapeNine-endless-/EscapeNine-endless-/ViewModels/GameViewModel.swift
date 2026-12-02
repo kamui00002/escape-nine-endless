@@ -66,6 +66,8 @@ class GameViewModel: ObservableObject {
     @Published private(set) var showGoSignal: Bool = false
     /// 捕まったターンに、別のマスを選べば助かっていたか（リザルトの「あと1マス」用）
     @Published private(set) var escapeExistedOnDefeat: Bool = false
+    /// 負けた瞬間の盤面（リザルトの小さな盤面用）。負けていなければ nil。
+    @Published private(set) var defeatSnapshot: DefeatSnapshot? = nil
     /// 直前のランがデイリーチャレンジだったか（通常の記録に混ぜないため）
     @Published private(set) var lastRunWasDaily: Bool = false
     /// このランで1回でもスキルを使ったか（10階ごとの回復で消えない）
@@ -201,6 +203,14 @@ class GameViewModel: ObservableObject {
 
         // 移動先が選択されていない → 時間切れゲームオーバー
         guard let nextPosition = pendingPlayerMove ?? (isGraceIdle ? playerPosition : nil) else {
+            defeatSnapshot = DefeatSnapshot(
+                playerFrom: playerPosition,
+                playerTo: playerPosition,
+                enemyFrom: enemyPosition,
+                enemyTo: enemyPosition,
+                disappeared: disappearedCells,
+                safeCells: []
+            )
             defeatReason = .timeOut
             showGameOverOverlay = true
             audioManager.pauseBGM()
@@ -306,12 +316,24 @@ class GameViewModel: ObservableObject {
                 // 別のマスを選んでいれば助かったか（リザルトの「あと1マスで生存」表示用）
                 var candidates = gameEngine.getAvailableMoves(from: previousPlayerPosition)
                     .filter { !disappearedCells.contains($0) }
-                candidates.append(previousPlayerPosition) // 動かなかった場合
-                escapeExistedOnDefeat = candidates.contains { candidate in
+                // その場に留まれるのは、足踏みが許される序盤の階だけ
+                if currentFloor <= Constants.noTimeoutFloorLimit {
+                    candidates.append(previousPlayerPosition)
+                }
+                let safeCells = Set(candidates.filter { candidate in
                     let sameCell = candidate == nextEnemyPosition
                     let swapped = candidate == previousEnemyPosition && nextEnemyPosition == previousPlayerPosition
                     return !sameCell && !swapped && candidate != nextPosition
-                }
+                })
+                escapeExistedOnDefeat = !safeCells.isEmpty
+                defeatSnapshot = DefeatSnapshot(
+                    playerFrom: previousPlayerPosition,
+                    playerTo: nextPosition,
+                    enemyFrom: previousEnemyPosition,
+                    enemyTo: nextEnemyPosition,
+                    disappeared: disappearedCells,
+                    safeCells: safeCells
+                )
                 defeatReason = .caughtByEnemy
                 showGameOverOverlay = true
                 audioManager.pauseBGM()
@@ -498,6 +520,7 @@ class GameViewModel: ObservableObject {
         elapsedSeconds = 0
         nearMissDistance = 0
         escapeExistedOnDefeat = false
+        defeatSnapshot = nil
         skillUsedThisRun = false
         hasLoggedFirstMove = false
         lastRunWasDaily = false
@@ -529,8 +552,9 @@ class GameViewModel: ObservableObject {
         // ゲームスタート効果音
         audioManager.playSoundEffect(.gameStart)
 
-        // 階層に応じたBGM再生
-        audioManager.playBGMMusic(.forFloor(currentFloor))
+        // 曲は開始カウントダウンのあと、カウント音の1拍目と同時に頭から鳴らす。
+        // それまでは前の曲（メニューやリザルト）を止めておく。
+        audioManager.stopBGMMusic()
 
         // BPM設定
         var bpm = stageManager.getBPM(for: currentFloor)
@@ -558,10 +582,13 @@ class GameViewModel: ObservableObject {
         }
 
         // ゲーム開始カウントダウン → 完了後にBeatEngine開始
+        let startFloor = currentFloor
         startGameStartCountdown { [weak self] in
             guard let self = self else { return }
             self.audioManager.resetTurnCountdown()
             self.audioManager.startBGM(bpm: bpm)
+            // 曲の頭と拍の頭を揃え、曲の速度を階の BPM に合わせる
+            self.audioManager.startGameMusicFromTop(.forFloor(startFloor), bpm: bpm)
         }
 
         // Sprint 1: Analytics — ゲーム開始イベント送信
@@ -848,12 +875,6 @@ class GameViewModel: ObservableObject {
         lastTimingGrade = nil
         showBossWarning = false
 
-        // 階層に応じたBGM切り替え（範囲が変わった場合のみ）
-        let nextBGMType = AudioManager.BGMType.forFloor(currentFloor)
-        if audioManager.currentBGMType != nextBGMType {
-            audioManager.playBGMMusic(nextBGMType)
-        }
-
         // BPM設定
         var newBPM = stageManager.getBPM(for: currentFloor)
         #if DEBUG
@@ -864,6 +885,14 @@ class GameViewModel: ObservableObject {
         audioManager.setTurnCountdownBeats(debugBeats)
         turnCountdown = debugBeats
         #endif
+
+        // 曲の速度を新しい階の BPM に合わせる（曲は頭に戻さない）。
+        // 曲の区分が変わる階では、新しい曲に切り替える。
+        audioManager.setMusicTempo(bpm: newBPM)
+        let nextBGMType = AudioManager.BGMType.forFloor(currentFloor)
+        if audioManager.currentBGMType != nextBGMType {
+            audioManager.playBGMMusic(nextBGMType)
+        }
 
         // 特殊ルール設定
         specialRule = stageManager.getSpecialRule(for: currentFloor)
@@ -1108,6 +1137,7 @@ class GameViewModel: ObservableObject {
         isWaitingForFirstMove = false
         showGoSignal = false
         escapeExistedOnDefeat = false
+        defeatSnapshot = nil
         skillUsedThisRun = false
         hasLoggedFirstMove = false
 

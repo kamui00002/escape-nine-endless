@@ -19,6 +19,9 @@ struct GridBoardView: View {
     let disabled: Bool
     let playerSprite: String?
     let enemySprite: String?
+
+    /// 動けないマスが押された回数。動けるマスを光らせる合図に使う。
+    @State private var invalidTapCount = 0
     
     var body: some View {
         GeometryReader { geometry in
@@ -50,7 +53,9 @@ struct GridBoardView: View {
                                 cellSize: cellSize,
                                 characterSize: characterSize,
                                 playerSprite: playerSprite,
-                                enemySprite: enemySprite
+                                enemySprite: enemySprite,
+                                hintTrigger: invalidTapCount,
+                                onInvalidTap: { invalidTapCount += 1 }
                             )
                         }
                     }

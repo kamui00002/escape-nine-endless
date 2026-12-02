@@ -21,14 +21,32 @@ struct GridCellView: View {
     let characterSize: CGFloat // レスポンシブ対応のキャラクターサイズ
     let playerSprite: String? // プレイヤーのスプライト名
     let enemySprite: String? // 敵のスプライト名
+    /// 動けないマスが押されるたびに増える値。変わったら、動けるマスを一瞬強く光らせる。
+    var hintTrigger: Int = 0
+    /// 動けないマスを押したことを盤面へ伝える
+    var onInvalidTap: () -> Void = {}
 
     @State private var isPressed = false
     @State private var availablePulse = false
+    @State private var shakeCount: CGFloat = 0
+    @State private var hintFlash = false
+
+    /// 押して移動先に選べるマスか
+    private var canMoveHere: Bool { isAvailable && !isDisappeared }
 
     var body: some View {
         Button(action: {
-            HapticsHelper.impact(isAvailable ? .medium : .light)
-            onTap()
+            if canMoveHere {
+                HapticsHelper.impact(.medium)
+                onTap()
+            } else {
+                // 動けないマス: 無反応にせず、横に震えて「ここは違う」を伝える
+                HapticsHelper.impact(.rigid)
+                withAnimation(.linear(duration: Constants.invalidTapShakeDuration)) {
+                    shakeCount += 1
+                }
+                onInvalidTap()
+            }
         }) {
             ZStack {
                 // 消失したマス
@@ -189,7 +207,12 @@ struct GridCellView: View {
                         radius: isSelected ? 18 : 0,
                         intensity: isSelected ? 0.5 : 0
                     )
-                    .scaleEffect(isPressed ? 0.93 : 1.0)
+                    .glow(
+                        color: hintFlash ? Color(hex: GameColors.available) : .clear,
+                        radius: hintFlash ? 26 : 0,
+                        intensity: hintFlash ? 1.0 : 0
+                    )
+                    .scaleEffect(isPressed ? 0.93 : (hintFlash ? 1.08 : 1.0))
                     .animation(.spring(response: 0.25, dampingFraction: 0.6), value: isPressed)
                 }
                 
@@ -264,8 +287,15 @@ struct GridCellView: View {
                 }
             }
         }
-        .disabled(disabled || !isAvailable || isDisappeared)
+        // 動けないマスも押せるようにしておく（押したら震える）。ゲームが止まっている間だけ無効。
+        .disabled(disabled)
         .buttonStyle(PlainButtonStyle()) // デフォルトのボタンアニメーションを無効化
+        .modifier(InvalidTapShake(amount: cellSize * Constants.invalidTapShakeRatio, animatableData: shakeCount))
+        .onChange(of: hintTrigger) {
+            guard canMoveHere, !disabled else { return }
+            withAnimation(.easeOut(duration: 0.12)) { hintFlash = true }
+            withAnimation(.easeIn(duration: 0.35).delay(0.15)) { hintFlash = false }
+        }
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in isPressed = true }
@@ -323,6 +353,18 @@ struct GridCellView: View {
         }
 
         return traits
+    }
+}
+
+// MARK: - 動けないマスを押したときの横揺れ
+/// `animatableData` が 1 増えるごとに、左右へ 3 往復して元の位置に戻る。
+private struct InvalidTapShake: GeometryEffect {
+    var amount: CGFloat
+    var animatableData: CGFloat
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let offset = amount * sin(animatableData * .pi * 2 * 3)
+        return ProjectionTransform(CGAffineTransform(translationX: offset, y: 0))
     }
 }
 

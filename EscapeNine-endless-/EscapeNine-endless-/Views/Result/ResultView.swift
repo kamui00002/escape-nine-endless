@@ -11,6 +11,7 @@
 
 import SwiftUI
 import UIKit
+import StoreKit
 
 struct ResultView: View {
     let floor: Int
@@ -34,12 +35,15 @@ struct ResultView: View {
     var previousBest: Int = 0
     /// 捕まったターンに別のマスなら助かっていたか（GameViewModel.escapeExistedOnDefeat）
     var escapeExisted: Bool = false
+    /// 負けた瞬間の盤面（GameViewModel.defeatSnapshot）。nil なら盤面は出さない。
+    var defeatSnapshot: DefeatSnapshot? = nil
 
     @StateObject private var playerViewModel = PlayerViewModel()
     @StateObject private var adMobService = AdMobService.shared
     @StateObject private var achievementManager = AchievementManager.shared
     @StateObject private var firebaseService = FirebaseService.shared
     @State private var adShown = false
+    @Environment(\.requestReview) private var requestReview
 
     // MARK: - Sprint 1: シェア用 state
     @State private var showShareSheet = false
@@ -78,7 +82,25 @@ struct ResultView: View {
         return Date().timeIntervalSince(appearTime)
     }
 
+    /// リザルトに出す「次の目標」。自己ベストに届かなかったときは差を、
+    /// それ以外は次の節目の階を出す。最後の節目を越えていれば nil。
+    private var nextGoalText: String? {
+        if previousBest > floor {
+            return String(localized: "自己ベストまであと\(previousBest - floor)階")
+        }
+        if let milestone = Constants.goalMilestoneFloors.first(where: { $0 > floor }) {
+            return String(localized: "次の目標: \(milestone)階層")
+        }
+        return nil
+    }
+
     var body: some View {
+        GeometryReader { geometry in
+            content(boardSize: ResponsiveLayout.resultBoardSize(for: geometry))
+        }
+    }
+
+    private func content(boardSize: CGFloat) -> some View {
         ZStack {
             GameBackground()
 
@@ -113,17 +135,12 @@ struct ResultView: View {
                 // Sprint 1: 自己ベスト誘発演出 (NEW RECORD と整合: 自己ベスト時は強調、そうでない時はベスト表示)
                 personalBestSection
 
-                statsSection
+                statsSection(boardSize: boardSize)
                 if !firebaseService.isSignedIn {
                     Text("ハイスコアの保存にはネット接続が必要です")
                         .font(.fantasyCaption())
                         .foregroundColor(Color(hex: GameColors.textSecondary))
                 }
-                // Sprint 1: 「あと1マスで生存」(惜しさメーター)
-                if shouldShowNearMiss {
-                    nearMissBanner
-                }
-
                 Spacer(minLength: 8)
 
                 // Sprint 1: 巨大リトライボタン + 補助ボタン群 (シェア / ホーム)
@@ -155,6 +172,9 @@ struct ResultView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         InterstitialAdPresenter.show { _ in }
                     }
+                } else {
+                    // 広告と重ならないときだけ、自己ベストの直後にお願いを出す
+                    askAfterPersonalBestIfNeeded()
                 }
             }
         }
@@ -169,6 +189,31 @@ struct ResultView: View {
                     enemyPosition: enemyPosition
                 )
             ])
+        }
+    }
+
+    // MARK: - 自己ベスト直後のお願い（通知の許可、レビュー）
+
+    /// 起動直後ではなく、うれしい場面で 1 つだけ頼む。
+    /// 1 回目の自己ベストで通知の許可、それより後の自己ベストでレビュー。どちらも 1 度きり。
+    private func askAfterPersonalBestIfNeeded() {
+        guard isPersonalBest, floor >= Constants.personalBestPromptMinFloor else { return }
+        let defaults = UserDefaults.standard
+        let delay = Constants.personalBestPromptDelaySeconds
+
+        if !defaults.bool(forKey: Constants.didAskNotificationKey) {
+            defaults.set(true, forKey: Constants.didAskNotificationKey)
+            Task {
+                try? await Task.sleep(for: .seconds(delay))
+                await NotificationService.shared.requestPermission()
+            }
+        } else if !defaults.bool(forKey: Constants.didRequestReviewKey),
+                  floor >= Constants.reviewPromptMinFloor {
+            defaults.set(true, forKey: Constants.didRequestReviewKey)
+            Task {
+                try? await Task.sleep(for: .seconds(delay))
+                requestReview()
+            }
         }
     }
 
@@ -257,118 +302,83 @@ struct ResultView: View {
 
     // MARK: - Stats
 
-    private var statsSection: some View {
+    /// 到達階層と、負けた瞬間の盤面を横に並べる。縦に積むと小さい画面で収まらないため。
+    private func statsSection(boardSize: CGFloat) -> some View {
         GameCard {
             // GameCard 内部は `VStack(alignment: .leading)` + `frame(maxWidth: .infinity, alignment: .leading)` のため、
             // 子の自然幅でしか展開されず左寄りに見える。ここで明示的に maxWidth を広げて中央寄せ可能にする。
-            VStack(spacing: 14) {
-                VStack(spacing: 4) {
-                    Text("到達階層")
-                        .font(.fantasyCaption())
-                        .foregroundColor(Color(hex: GameColors.text).opacity(0.7))
+            VStack(spacing: 12) {
+                HStack(spacing: 16) {
+                    VStack(spacing: 6) {
+                        Text("到達階層")
+                            .font(.fantasyCaption())
+                            .foregroundColor(Color(hex: GameColors.text).opacity(0.7))
 
-                    AnimatedNumber(value: floor, duration: 0.8)
-                        .font(.fantasyNumber())
-                        .foregroundColor(Color(hex: GameColors.available))
-                        .glow(color: Color(hex: GameColors.available), radius: 8, intensity: 0.4)
+                        AnimatedNumber(value: floor, duration: 0.8)
+                            .font(.fantasyNumber())
+                            .foregroundColor(Color(hex: GameColors.available))
+                            .glow(color: Color(hex: GameColors.available), radius: 8, intensity: 0.4)
+
+                        if result == .lose, defeatReason != nil {
+                            HStack(spacing: 6) {
+                                Image(systemName: defeatReasonIcon)
+                                Text(defeatReasonText)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                            .font(.fantasyCaption())
+                            .foregroundColor(Color(hex: GameColors.warning))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    if result == .lose, let snapshot = defeatSnapshot {
+                        DefeatBoardView(
+                            snapshot: snapshot,
+                            playerSprite: playerViewModel.selectedCharacter.spriteName,
+                            enemySprite: Floor.getEnemySprite(for: floor),
+                            size: boardSize
+                        )
+                    }
+                }
+
+                // 「別のマスなら助かった」とき。助かったマスは盤面の緑のチェックで示す。
+                if shouldShowNearMiss {
+                    HStack(spacing: 6) {
+                        Image(systemName: "flame.fill")
+                        Text("あと1マスで生存だった!")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .font(.fantasyBody())
+                    .foregroundColor(Color(hex: GameColors.warning))
                 }
 
                 // Sprint 1: 挑戦時間表示 (elapsedSeconds が有意な値のときのみ)
                 if elapsedSeconds > 0 {
                     HStack(spacing: 8) {
                         Image(systemName: "stopwatch")
-                            .foregroundColor(Color(hex: GameColors.textSecondary))
                         Text("今回の挑戦時間: \(Int(elapsedSeconds.rounded()))秒")
-                            .font(.fantasyBody())
-                            .foregroundColor(Color(hex: GameColors.textSecondary))
                     }
+                    .font(.fantasyCaption())
+                    .foregroundColor(Color(hex: GameColors.textSecondary))
                 }
 
-                HStack(spacing: 8) {
-                    Text("使用キャラクター")
-                        .font(.fantasyCaption())
-                        .foregroundColor(Color(hex: GameColors.text).opacity(0.7))
-                    Text(playerViewModel.selectedCharacter.name)
-                        .font(.fantasyBody())
-                        .foregroundColor(Color(hex: GameColors.textSecondary))
-                }
-
-                if result == .lose, let _ = defeatReason {
+                if let goal = nextGoalText {
                     HStack(spacing: 8) {
-                        Image(systemName: defeatReasonIcon)
-                            .foregroundColor(Color(hex: GameColors.warning))
-                        Text(defeatReasonText)
-                            .font(.fantasyBody())
-                            .foregroundColor(Color(hex: GameColors.warning))
+                        Image(systemName: "flag.fill")
+                        Text(goal)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color(hex: GameColors.warning).opacity(0.1))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(Color(hex: GameColors.warning).opacity(0.3), lineWidth: 1)
-                            )
-                    )
-                }
-
-                // 既存の NEW RECORD 表示 (Sprint 1: 自己ベストセクションと整合させつつ残す)
-                if isPersonalBest {
-                    Text("NEW RECORD!")
-                        .font(.fantasySubheading())
-                        .foregroundColor(Color(hex: GameColors.available))
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color(hex: GameColors.available).opacity(0.15))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Color(hex: GameColors.available).opacity(0.5), lineWidth: 2)
-                                )
-                        )
-                        .shimmer(duration: 2.0)
-                        .bounceIn(delay: 0.3)
-                }
-
-                VStack(spacing: 2) {
-                    Text("最高記録")
-                        .font(.fantasyCaption())
-                        .foregroundColor(Color(hex: GameColors.text).opacity(0.5))
-                    Text("\(bestFloor)階層")
-                        .font(.fantasyCaption())
-                        .foregroundColor(Color(hex: GameColors.textSecondary))
+                    .font(.fantasyBody())
+                    .foregroundColor(Color(hex: GameColors.available))
                 }
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 40)
+        .padding(.horizontal, 24)
         .slideIn(from: .bottom, delay: 0.4)
-    }
-
-    // MARK: - Sprint 1: 惜しさメーター (敗北時 + 隣接死亡時のみ)
-
-    private var nearMissBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "flame.fill")
-                .foregroundColor(Color(hex: GameColors.warning))
-            Text("あと1マスで生存だった!")
-                .font(.fantasySubheading())
-                .foregroundColor(Color(hex: GameColors.warning))
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(hex: GameColors.warning).opacity(0.15))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color(hex: GameColors.warning).opacity(0.55), lineWidth: 2)
-                )
-        )
-        .shimmer(duration: 1.6)
-        .bounceIn(delay: 0.5)
     }
 
     // MARK: - Buttons

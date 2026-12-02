@@ -71,15 +71,40 @@ enum Constants {
     /// マス消失の配置で、プレイヤーに最低限残す移動先の数
     static let minLegalMovesAtSpawn = 2
 
+    // 動けないマスを押したときの反応
+    static let invalidTapShakeDuration = 0.3
+    /// 揺れ幅（マスの一辺に対する比率）
+    static let invalidTapShakeRatio = 0.06
+
     // 全画面広告の頻度（計画 A11）
     static let interstitialFreeGames = 3            // 最初の N プレイは出さない
     static let interstitialEveryNGames = 3          // 以降 N 回に 1 回
     static let interstitialMinIntervalSeconds = 90.0
 
+    // 自己ベスト直後のお願い（通知の許可、レビュー）
+    /// この階以上の自己ベストで頼む（1 階で終わった初回プレイでは出さない）
+    static let personalBestPromptMinFloor = 2
+    static let reviewPromptMinFloor = 5
+    static let personalBestPromptDelaySeconds = 1.2
+    static let didAskNotificationKey = "didAskNotificationAfterBest"
+    static let didRequestReviewKey = "didRequestReviewAfterBest"
+
+    // リザルトの「次の目標」に出す節目の階
+    static let goalMilestoneFloors = [10, 25, 50, 75, 100]
+
     // 実績の条件
     static let achievementSpeedBPM = 100.0
     static let achievementNoSkillFloor = 10
     static let achievementSurvivorFloor = 30
+
+    // 曲のテンポ（再生速度 = 階の BPM ÷ 曲の BPM）
+    // 2026-12-02 に音声解析で推定した値。耳では未確認。曲を差し替えたらここも変える。
+    static let bgmEarlyBaseBPM = 120.0
+    static let bgmMidBaseBPM = 113.0
+    static let bgmLateBaseBPM = 118.0
+    /// AVAudioPlayer.rate が受け付ける範囲（0.5〜2.0）に収める
+    static let bgmMinPlaybackRate = 0.5
+    static let bgmMaxPlaybackRate = 2.0
 
     // Countdown Audio
     static let countdownLowFrequency = 440.0   // カウントダウン低音周波数

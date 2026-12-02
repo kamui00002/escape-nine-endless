@@ -20,7 +20,7 @@ private let notificationLogger = Logger(
 /// ローカル通知サービスのファサード。
 ///
 /// 利用方針:
-/// - 起動時に ``requestPermission()`` を 1 回呼ぶ (許可状態は OS が永続化、二度目以降は no-op)
+/// - 自己ベスト更新の直後に ``requestPermission()`` を 1 回呼ぶ (ResultView。許可状態は OS が永続化、二度目以降は no-op)
 /// - 抜かれ検出時に ``presentOvertakenNotification(newRank:)`` を呼ぶと即時通知が発火
 /// - 通知 OFF / 拒否済みのユーザーには no-op (silently fail、強制再要求しない)
 @MainActor
@@ -34,7 +34,7 @@ final class NotificationService {
 
     // MARK: - Permission
 
-    /// 通知許可をリクエストする。初回起動時に 1 回呼ぶ。
+    /// 通知許可をリクエストする。初めて自己ベストを更新した直後に 1 回呼ぶ。
     /// 既に許可済 / 拒否済の場合は OS 側で no-op (ダイアログ非表示)。
     func requestPermission() async {
         do {

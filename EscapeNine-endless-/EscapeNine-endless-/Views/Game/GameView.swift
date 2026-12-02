@@ -143,7 +143,8 @@ struct GameView: View {
                 playerPosition: viewModel.playerPosition,
                 enemyPosition: viewModel.enemyPosition,
                 previousBest: previousBest,
-                escapeExisted: viewModel.escapeExistedOnDefeat
+                escapeExisted: viewModel.escapeExistedOnDefeat,
+                defeatSnapshot: viewModel.defeatSnapshot
             )
         }
     }

@@ -64,6 +64,16 @@ class AudioManager: ObservableObject {
             default: return .late
             }
         }
+
+        /// 曲そのもののテンポ。ゲーム中の曲だけが持つ（再生速度 = 階の BPM ÷ この値）。
+        var baseBPM: Double? {
+            switch self {
+            case .early: return Constants.bgmEarlyBaseBPM
+            case .mid: return Constants.bgmMidBaseBPM
+            case .late: return Constants.bgmLateBaseBPM
+            case .menu, .clear, .gameOver: return nil
+            }
+        }
     }
 
     // MARK: - Private Properties
@@ -73,6 +83,8 @@ class AudioManager: ObservableObject {
     private var bgmPlayer: AVAudioPlayer?
     private var fadeTimer: Timer?
     private(set) var currentBGMType: BGMType?
+    /// ゲーム中の階の BPM。曲の再生速度をこれに合わせる。nil なら等速。
+    private var musicTargetBPM: Double?
     /// Sprint 3 v1.1 オンボーディング Step 3 で使用する心拍音ループ用プレイヤー。
     /// 既存 BGM/SFX とは独立した経路 (BGM はメトロノーム + 楽曲、SFX は単発再生のため)。
     private var heartbeatPlayer: AVAudioPlayer?
@@ -236,6 +248,9 @@ class AudioManager: ObservableObject {
             bgmPlayer = try AVAudioPlayer(contentsOf: url)
             bgmPlayer?.numberOfLoops = type.loops ? -1 : 0
             bgmPlayer?.volume = isBGMEnabled ? Float(bgmVolume) : 0.0
+            // enableRate は prepareToPlay の前に立てる必要がある
+            bgmPlayer?.enableRate = true
+            bgmPlayer?.rate = musicRate(for: type)
             bgmPlayer?.prepareToPlay()
             bgmPlayer?.play()
             currentBGMType = type
@@ -269,6 +284,34 @@ class AudioManager: ObservableObject {
                 completion()
             }
         }
+    }
+
+    // MARK: - 曲の速度を階の BPM に合わせる
+
+    /// 曲の再生速度。ゲーム中の曲は「階の BPM ÷ 曲の BPM」、それ以外は等速。
+    private func musicRate(for type: BGMType) -> Float {
+        guard let base = type.baseBPM, base > 0, let target = musicTargetBPM else { return 1.0 }
+        let rate = target / base
+        return Float(min(max(rate, Constants.bgmMinPlaybackRate), Constants.bgmMaxPlaybackRate))
+    }
+
+    /// 階の BPM を伝える。再生中のゲーム曲の速度もその場で変える（曲は頭に戻さない）。
+    /// nil を渡すと等速に戻る。
+    func setMusicTempo(bpm: Double?) {
+        musicTargetBPM = bpm
+        if let type = currentBGMType {
+            bgmPlayer?.rate = musicRate(for: type)
+        }
+    }
+
+    /// ゲーム曲を頭から、フェードなしですぐ鳴らす。
+    /// 開始カウントダウンの直後に、カウント音（BeatEngine）の 1 拍目と同時に呼ぶ。
+    func startGameMusicFromTop(_ type: BGMType, bpm: Double) {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        bgmPlayer?.stop()
+        musicTargetBPM = bpm
+        startBGMPlayer(type)
     }
 
     func pauseBGMMusic() {
