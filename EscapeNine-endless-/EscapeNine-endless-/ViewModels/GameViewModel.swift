@@ -339,6 +339,7 @@ class GameViewModel: ObservableObject {
                 defeatReason = .caughtByEnemy
                 showGameOverOverlay = true
                 audioManager.pauseBGM()
+                audioManager.playSoundEffect(.eaten)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                     self?.showGameOverOverlay = false
                     self?.endGame(result: .lose)
@@ -350,6 +351,7 @@ class GameViewModel: ObservableObject {
         // 鬼が、さっきまで自分が居たマスに飛び込んだ = ギリギリでかわした
         if nextEnemyPosition != previousEnemyPosition && nextEnemyPosition == previousPlayerPosition {
             showEnemyWhiff = true
+            audioManager.playSoundEffect(.nearMiss)
             DispatchQueue.main.asyncAfter(deadline: .now() + Constants.enemyWhiffDisplaySeconds) { [weak self] in
                 self?.showEnemyWhiff = false
             }
@@ -614,6 +616,7 @@ class GameViewModel: ObservableObject {
         // ボスフロア警告
         if Floor.isBossFloor(currentFloor) {
             showBossWarning = true
+            audioManager.playSoundEffect(.boss)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
                 self?.showBossWarning = false
             }
@@ -739,6 +742,9 @@ class GameViewModel: ObservableObject {
         // コンボシステム：タイミング判定
         let grade = audioManager.checkMoveTimingGrade()
         lastTimingGrade = grade
+        if grade == .just {
+            audioManager.playSoundEffect(.just)
+        }
         if grade == .just || grade == .good {
             comboCount += 1
         } else {
@@ -955,6 +961,7 @@ class GameViewModel: ObservableObject {
         // ボスフロア警告を表示してからカウントダウン開始
         if Floor.isBossFloor(currentFloor) {
             showBossWarning = true
+            audioManager.playSoundEffect(.boss)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
                 self?.showBossWarning = false
             }
@@ -1087,7 +1094,7 @@ class GameViewModel: ObservableObject {
         if result == .win {
             audioManager.playBGMMusic(.clear)
         } else if result == .lose {
-            audioManager.playSoundEffect(.gameOver)
+            // 捕まったときはパクッの音を鳴らし済みなので、短い曲だけ流す
             audioManager.playBGMMusic(.gameOver)
         }
 

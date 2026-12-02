@@ -169,6 +169,12 @@ struct ResultView: View {
             // Sprint 1: Game Over 表示時に Haptic フィードバック (PDF #1 のガイドライン)
             HapticsHelper.impact((result == .win) ? .heavy : .medium)
 
+            // 自己ベストのときは、ゲームオーバーの短い曲を止めてファンファーレを鳴らす
+            if isPersonalBest, floor >= Constants.personalBestPromptMinFloor {
+                AudioManager.shared.stopBGMMusic(fadeDuration: 0.2)
+                AudioManager.shared.playSoundEffect(.newRecord)
+            }
+
             if !adShown {
                 adShown = true
                 // 毎回は出さない（最初の数プレイは無し、以降は数回に1回）

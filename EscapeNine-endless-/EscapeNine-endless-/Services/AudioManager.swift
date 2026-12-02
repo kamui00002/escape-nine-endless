@@ -96,6 +96,11 @@ class AudioManager: ObservableObject {
         case warning = "warning"
         case countdown = "countdown"
         case gameStart = "game_start"
+        case nearMiss = "sfx_near_miss"     // 鬼が空振りした(ギリギリでかわした)
+        case just = "sfx_just"              // JUST 判定
+        case newRecord = "sfx_new_record"   // 自己ベスト更新
+        case boss = "sfx_boss"              // ボス階の登場
+        case eaten = "sfx_eaten"            // 鬼にパクッと食べられた
     }
     
     // MARK: - Initialization
