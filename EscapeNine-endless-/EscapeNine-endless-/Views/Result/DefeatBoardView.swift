@@ -10,7 +10,10 @@ import SwiftUI
 
 struct DefeatBoardView: View {
     let snapshot: DefeatSnapshot
+    /// 動く前のマスに薄く残す絵
     let playerSprite: String
+    /// 負けたマスに居るプレイヤーの絵
+    let playerDefeatedSprite: String
     let enemySprite: String
     /// 盤面の一辺（`ResponsiveLayout.resultBoardSize` で決める）
     let size: CGFloat
@@ -78,7 +81,7 @@ struct DefeatBoardView: View {
 
             if isPlayer {
                 // 鬼と同じマスなら、右下に小さく重ねる
-                Image(playerSprite)
+                Image(playerDefeatedSprite)
                     .resizable()
                     .scaledToFit()
                     .frame(
@@ -131,8 +134,9 @@ private let previewSnapshot = DefeatSnapshot(
             GameBackground()
             DefeatBoardView(
                 snapshot: previewSnapshot,
-                playerSprite: "hero",
-                enemySprite: "red_oni",
+                playerSprite: "face_hero_normal",
+                playerDefeatedSprite: "face_hero_defeated",
+                enemySprite: "face_red_oni_normal",
                 size: ResponsiveLayout.resultBoardSize(for: geometry)
             )
         }
@@ -145,8 +149,9 @@ private let previewSnapshot = DefeatSnapshot(
             GameBackground()
             DefeatBoardView(
                 snapshot: previewSnapshot,
-                playerSprite: "hero",
-                enemySprite: "red_oni",
+                playerSprite: "face_hero_normal",
+                playerDefeatedSprite: "face_hero_defeated",
+                enemySprite: "face_red_oni_normal",
                 size: ResponsiveLayout.resultBoardSize(for: geometry)
             )
         }

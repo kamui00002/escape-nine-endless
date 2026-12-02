@@ -19,6 +19,8 @@ struct GameView: View {
     @State private var previousBest: Int = 0
     /// 初めてのプレイかどうか。初回は「準備はできましたか?」を挟まず、そのまま1階を始める。
     @AppStorage("hasPlayedFirstGame") private var hasPlayedFirstGame: Bool = false
+    /// 捕まった表示で、パクッの顔から得意顔に切り替えたか
+    @State private var showCatchSmug = false
 
     var body: some View {
         ZStack {
@@ -321,8 +323,14 @@ struct GameView: View {
                 }
             },
             disabled: viewModel.gameStatus != .playing,
-            playerSprite: viewModel.currentCharacter.spriteName,
-            enemySprite: Floor.getEnemySprite(for: viewModel.currentFloor)
+            playerSprite: CharacterFace.imageName(
+                for: viewModel.currentCharacter.spriteName,
+                expression: viewModel.playerExpression
+            ),
+            enemySprite: CharacterFace.imageName(
+                for: Floor.getEnemySprite(for: viewModel.currentFloor),
+                expression: viewModel.enemyExpression
+            )
         )
     }
 
@@ -649,9 +657,20 @@ struct GameView: View {
 
             VStack(spacing: 16) {
                 if viewModel.defeatReason == .caughtByEnemy {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: ResponsiveLayout.isIPad() ? 80 : 60))
-                        .foregroundColor(Color(hex: GameColors.warning))
+                    // 鬼がパクッと食べて、得意顔になる
+                    GeometryReader { geometry in
+                        let size = ResponsiveLayout.gameOverFaceSize(for: geometry)
+                        Image(CharacterFace.imageName(
+                            for: Floor.getEnemySprite(for: viewModel.currentFloor),
+                            expression: showCatchSmug ? .smug : .chomp
+                        ))
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: size, height: size)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
                     Text("捕まった！")
                         .font(.fantasyHeading())
                         .foregroundColor(Color(hex: GameColors.warning))
@@ -667,6 +686,13 @@ struct GameView: View {
             .transition(.scale.combined(with: .opacity))
         }
         .animation(.easeInOut(duration: 0.3), value: viewModel.showGameOverOverlay)
+        .animation(.spring(response: 0.25, dampingFraction: 0.5), value: showCatchSmug)
+        .onAppear {
+            showCatchSmug = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + Constants.catchSmugDelaySeconds) {
+                showCatchSmug = true
+            }
+        }
     }
 
     // MARK: - Paused Overlay

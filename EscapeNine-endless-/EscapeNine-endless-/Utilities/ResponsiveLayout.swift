@@ -81,6 +81,11 @@ struct ResponsiveLayout {
     }
 
     // ビートインジケーターサイズ（外枠リング）
+    /// 捕まった表示に出す鬼の顔の一辺
+    static func gameOverFaceSize(for geometry: GeometryProxy) -> CGFloat {
+        min(geometry.size.width, geometry.size.height) * 0.55
+    }
+
     /// リザルトに出す「負けた瞬間の盤面」の一辺
     static func resultBoardSize(for geometry: GeometryProxy) -> CGFloat {
         min(geometry.size.width * 0.34, geometry.size.height * 0.18)

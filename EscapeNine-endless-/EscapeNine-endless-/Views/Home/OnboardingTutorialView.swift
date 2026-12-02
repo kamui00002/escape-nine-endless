@@ -484,15 +484,13 @@ private struct TutorialBoardPreview: View {
             }
 
             if let enemyPos, enemyPos == position {
-                Image("red_oni")
+                Image(CharacterFace.imageName(for: "red_oni", expression: .normal))
                     .resizable()
-                    .interpolation(.none)
                     .scaledToFit()
                     .frame(width: cellSize * 0.78, height: cellSize * 0.78)
             } else if position == playerPos {
-                Image("hero")
+                Image(CharacterFace.imageName(for: "hero", expression: .normal))
                     .resizable()
-                    .interpolation(.none)
                     .scaledToFit()
                     .frame(width: cellSize * 0.78, height: cellSize * 0.78)
             }
@@ -601,15 +599,13 @@ private struct TutorialStep4Game: View {
                 .frame(width: cellSize, height: cellSize)
 
             if position == enemyPos {
-                Image("red_oni")
+                Image(CharacterFace.imageName(for: "red_oni", expression: .normal))
                     .resizable()
-                    .interpolation(.none)
                     .scaledToFit()
                     .frame(width: cellSize * 0.78, height: cellSize * 0.78)
             } else if position == playerPos {
-                Image("hero")
+                Image(CharacterFace.imageName(for: "hero", expression: .normal))
                     .resizable()
-                    .interpolation(.none)
                     .scaledToFit()
                     .frame(width: cellSize * 0.78, height: cellSize * 0.78)
             }

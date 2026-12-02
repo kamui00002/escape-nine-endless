@@ -82,6 +82,10 @@ struct ResultView: View {
         return Date().timeIntervalSince(appearTime)
     }
 
+    private var playerSpriteName: String {
+        Character.getCharacter(for: playerViewModel.selectedCharacter).spriteName
+    }
+
     /// リザルトに出す「次の目標」。自己ベストに届かなかったときは差を、
     /// それ以外は次の節目の階を出す。最後の節目を越えていれば nil。
     private var nextGoalText: String? {
@@ -335,8 +339,15 @@ struct ResultView: View {
                     if result == .lose, let snapshot = defeatSnapshot {
                         DefeatBoardView(
                             snapshot: snapshot,
-                            playerSprite: Character.getCharacter(for: playerViewModel.selectedCharacter).spriteName,
-                            enemySprite: Floor.getEnemySprite(for: floor),
+                            playerSprite: CharacterFace.imageName(for: playerSpriteName, expression: .normal),
+                            playerDefeatedSprite: CharacterFace.imageName(
+                                for: playerSpriteName,
+                                expression: defeatReason == .caughtByEnemy ? .defeated : .panic
+                            ),
+                            enemySprite: CharacterFace.imageName(
+                                for: Floor.getEnemySprite(for: floor),
+                                expression: defeatReason == .caughtByEnemy ? .chomp : .smug
+                            ),
                             size: boardSize
                         )
                     }

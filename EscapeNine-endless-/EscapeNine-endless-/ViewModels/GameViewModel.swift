@@ -70,6 +70,8 @@ class GameViewModel: ObservableObject {
     @Published private(set) var defeatSnapshot: DefeatSnapshot? = nil
     /// 直前のランがデイリーチャレンジだったか（通常の記録に混ぜないため）
     @Published private(set) var lastRunWasDaily: Bool = false
+    /// 鬼が、直前までプレイヤーが居たマスに飛び込んで空振りした直後は true（転ぶ顔の表示用）
+    @Published private(set) var showEnemyWhiff: Bool = false
     /// このランで1回でもスキルを使ったか（10階ごとの回復で消えない）
     private var skillUsedThisRun: Bool = false
     /// このランで最初の1手を計測済みか
@@ -345,6 +347,14 @@ class GameViewModel: ObservableObject {
             }
         }
 
+        // 鬼が、さっきまで自分が居たマスに飛び込んだ = ギリギリでかわした
+        if nextEnemyPosition != previousEnemyPosition && nextEnemyPosition == previousPlayerPosition {
+            showEnemyWhiff = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + Constants.enemyWhiffDisplaySeconds) { [weak self] in
+                self?.showEnemyWhiff = false
+            }
+        }
+
         // 足踏みのターンは数えない（逃げた回数だけがクリアに近づく）
         if isGraceIdle {
             return
@@ -385,6 +395,33 @@ class GameViewModel: ObservableObject {
                 self.nextFloor()
             }
         }
+    }
+
+    // MARK: - 顔アイコンの表情
+
+    /// 鬼が上下左右の隣のマスに居るか（次のターンで捕まりうる）
+    private var isEnemyAdjacent: Bool {
+        gameEngine.getAvailableMoves(from: playerPosition).contains(enemyPosition)
+    }
+
+    private var isCaughtOverlay: Bool {
+        showGameOverOverlay && defeatReason == .caughtByEnemy
+    }
+
+    /// 盤面のプレイヤーの表情
+    var playerExpression: FaceExpression {
+        if isCaughtOverlay { return .defeated }
+        if showFloorClear || lastTimingGrade == .just || showEnemyWhiff { return .cheer }
+        if isEnemyAdjacent { return .panic }
+        return .normal
+    }
+
+    /// 盤面の鬼の表情
+    var enemyExpression: FaceExpression {
+        if isCaughtOverlay { return .chomp }
+        if showEnemyWhiff { return .fall }
+        if isEnemyAdjacent && enemyStoppedTurns == 0 { return .glare }
+        return .normal
     }
 
     // MARK: - Skill Validation Helpers
@@ -509,6 +546,7 @@ class GameViewModel: ObservableObject {
         isSkillActive = false
         defeatReason = nil
         showGameOverOverlay = false
+        showEnemyWhiff = false
         shieldActive = false
         comboCount = 0
         lastTimingGrade = nil
@@ -626,6 +664,7 @@ class GameViewModel: ObservableObject {
         isSkillActive = false
         defeatReason = nil
         showGameOverOverlay = false
+        showEnemyWhiff = false
         shieldActive = false
         comboCount = 0
         lastTimingGrade = nil
@@ -871,6 +910,7 @@ class GameViewModel: ObservableObject {
         isSkillActive = false
         defeatReason = nil
         showGameOverOverlay = false
+        showEnemyWhiff = false
         shieldActive = false
         lastTimingGrade = nil
         showBossWarning = false
@@ -1125,6 +1165,7 @@ class GameViewModel: ObservableObject {
         isSkillActive = false
         defeatReason = nil
         showGameOverOverlay = false
+        showEnemyWhiff = false
         shieldActive = false
         comboCount = 0
         lastTimingGrade = nil

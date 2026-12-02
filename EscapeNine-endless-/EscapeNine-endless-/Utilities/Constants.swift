@@ -71,6 +71,12 @@ enum Constants {
     /// マス消失の配置で、プレイヤーに最低限残す移動先の数
     static let minLegalMovesAtSpawn = 2
 
+    // 顔アイコンの表情
+    /// 鬼が空振りして転ぶ顔を出しておく秒数
+    static let enemyWhiffDisplaySeconds = 0.6
+    /// 捕まったとき、パクッの顔から得意顔に変わるまでの秒数
+    static let catchSmugDelaySeconds = 0.7
+
     // 動けないマスを押したときの反応
     static let invalidTapShakeDuration = 0.3
     /// 揺れ幅（マスの一辺に対する比率）

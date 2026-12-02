@@ -221,7 +221,7 @@ struct GridCellView: View {
                     if let sprite = playerSprite {
                         Image(sprite)
                             .resizable()
-                            .interpolation(.none)  // Nearest-Neighbor 補間でピクセル感を維持
+                            .interpolation(.high)  // 絵は塗りの立体デフォルメ（ドット絵ではない）
                             .scaledToFit()
                             .frame(width: characterSize, height: characterSize)
                             // 地面に落ちる薄い影だけ (オーラ系は廃止、マス背景色で陣営識別)
@@ -256,7 +256,7 @@ struct GridCellView: View {
                     if let sprite = enemySprite {
                         Image(sprite)
                             .resizable()
-                            .interpolation(.none)  // Nearest-Neighbor 補間でピクセル感を維持
+                            .interpolation(.high)  // 絵は塗りの立体デフォルメ（ドット絵ではない）
                             .scaledToFit()
                             .frame(width: characterSize, height: characterSize)
                             // 敵は赤みのある影で「脅威」サイン (オーラ系は廃止、マス背景色で陣営識別)
