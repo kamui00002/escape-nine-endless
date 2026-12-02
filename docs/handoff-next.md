@@ -34,7 +34,7 @@ xcodebuild -scheme EscapeNine-endless- -destination 'id=5B405E6E-0F9F-4715-A97C-
 
 ### 2. 入口の残り(計画①の積み残し)
 
-- 英語対応。String Catalog を追加し、View に直書きの日本語(`Text("...")`、`GameButton(title:)`、`Character` / `Skill` / `Achievement` の名前と説明、通知文、シェア文)を移す。プロジェクトの `developmentRegion` は `en`、`knownRegions` は `en, Base` のみ。日本語を基準言語にするか要判断。
+- 英語対応。**英訳の対応表と、組み込み時の注意(実績の保存キーなど)は `docs/localization-en.md` にある。** String Catalog を追加し、View に直書きの日本語(`Text("...")`、`GameButton(title:)`、`Character` / `Skill` / `Achievement` の名前と説明、通知文、シェア文)を移す。プロジェクトの `developmentRegion` は `en`、`knownRegions` は `en, Base` のみ。日本語を基準言語にするか要判断。
 - 無効なマスを押したときの反応(`GridCellView` は `disabled` で無反応。横に震える、動けるマスを強く光らせる)。
 - 曲の再生速度を階の BPM に合わせる(`AudioManager` の `bgmPlayer` に `enableRate` と `rate`。曲の基準 BPM は定数に)。カウント音の 1 拍目と曲の頭を揃える。
 - リザルトで負けた瞬間の盤面を見せる。「自己ベスト!」と「NEW RECORD!」の二重表示を 1 つに。次の目標を 1 行出す。
@@ -87,3 +87,9 @@ xcodebuild -scheme EscapeNine-endless- -destination 'id=5B405E6E-0F9F-4715-A97C-
 ## ユーザー側で止まっていること
 
 Mac でのビルド確認 / Firestore 規則のデプロイ / 広告の停止 / 曲と効果音のテイク選び / キャラ絵の見比べ / App Store Connect の数字確認。詳細は `docs/plan-update.md` 8 章。
+
+## 関連する文書
+
+- `docs/localization-en.md` — 画面の文言の英訳表、ストアの英語文、組み込み時の注意
+- `docs/store-assets-plan.md` — アイコン 3 案(`marketing/icon-candidates/`)とストア画像 5 枚の構成
+- `docs/video-plan.md` — 短い動画 6 本の台本
