@@ -582,13 +582,13 @@ class GameViewModel: ObservableObject {
         }
 
         // ゲーム開始カウントダウン → 完了後にBeatEngine開始
-        let startFloor = currentFloor
+        let musicFloor = currentFloor
         startGameStartCountdown { [weak self] in
             guard let self = self else { return }
             self.audioManager.resetTurnCountdown()
             self.audioManager.startBGM(bpm: bpm)
             // 曲の頭と拍の頭を揃え、曲の速度を階の BPM に合わせる
-            self.audioManager.startGameMusicFromTop(.forFloor(startFloor), bpm: bpm)
+            self.audioManager.startGameMusicFromTop(.forFloor(musicFloor), bpm: bpm)
         }
 
         // Sprint 1: Analytics — ゲーム開始イベント送信
