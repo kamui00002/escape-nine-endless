@@ -147,7 +147,7 @@ struct OnboardingTutorialView: View {
 
     private var nextButton: some View {
         Button(action: advance) {
-            Text(currentStep == totalSteps ? "はじめる" : "次へ")
+            Text(currentStep == totalSteps ? String(localized: "はじめる") : String(localized: "次へ"))
                 .font(.headline)
                 .fontWeight(.bold)
                 .foregroundColor(Color(hex: GameColors.background))
@@ -157,8 +157,8 @@ struct OnboardingTutorialView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .disabled(isNextButtonDisabled)
-        .accessibilityLabel(currentStep == totalSteps ? "チュートリアルを終えてゲームを始める" : "次のステップへ進む")
-        .accessibilityHint(isNextButtonDisabled ? "盤面で 3 ターン耐えると有効になります" : "")
+        .accessibilityLabel(currentStep == totalSteps ? String(localized: "チュートリアルを終えてゲームを始める") : String(localized: "次のステップへ進む"))
+        .accessibilityHint(isNextButtonDisabled ? String(localized: "盤面で 3 ターン耐えると有効になります") : "")
     }
 
     private var skipButton: some View {
@@ -248,23 +248,23 @@ struct OnboardingTutorialView: View {
         switch step {
         case 1:
             return InstructionCopy(
-                title: "動きを覚える",
-                subtitle: "光っている上下左右のマスをタップして移動する"
+                title: String(localized: "動きを覚える"),
+                subtitle: String(localized: "光っている上下左右のマスをタップして移動する")
             )
         case 2:
             return InstructionCopy(
-                title: "影を避ける",
-                subtitle: "鬼の隣接マスは危険圏。毎ターン 1 マスずつ近づいてくる"
+                title: String(localized: "影を避ける"),
+                subtitle: String(localized: "鬼の隣接マスは危険圏。毎ターン 1 マスずつ近づいてくる")
             )
         case 3:
             return InstructionCopy(
-                title: "ヒヤリ体験",
-                subtitle: "あと 1 マスで影に飲まれる。冷静に逃げ道を読み切ろう"
+                title: String(localized: "ヒヤリ体験"),
+                subtitle: String(localized: "あと 1 マスで影に飲まれる。冷静に逃げ道を読み切ろう")
             )
         case 4:
             return InstructionCopy(
-                title: "階層クリア",
-                subtitle: "光るマスをタップして 3 ターン逃げ切ろう。本番はカウントが 0 になる前に選ぶ"
+                title: String(localized: "階層クリア"),
+                subtitle: String(localized: "光るマスをタップして 3 ターン逃げ切ろう。本番はカウントが 0 になる前に選ぶ")
             )
         default:
             return InstructionCopy(title: "", subtitle: "")
@@ -709,10 +709,10 @@ private struct TutorialStep4Game: View {
 
     private var accessibilityDescription: String {
         if hasCleared {
-            return "Step 4 クリア。プレイヤー位置 \(playerPos)、鬼位置 \(enemyPos)"
+            return String(localized: "Step 4 クリア。プレイヤー位置 \(playerPos)、鬼位置 \(enemyPos)")
         }
         let remaining = totalTurns - turnsCompleted
-        return "プレイヤー位置 \(playerPos)、鬼位置 \(enemyPos)、残り \(remaining) ターン。光るマスをタップして移動"
+        return String(localized: "プレイヤー位置 \(playerPos)、鬼位置 \(enemyPos)、残り \(remaining) ターン。光るマスをタップして移動")
     }
 }
 

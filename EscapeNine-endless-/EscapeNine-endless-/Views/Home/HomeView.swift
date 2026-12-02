@@ -170,7 +170,7 @@ struct HomeView: View {
         let spacing = ResponsiveLayout.isIPad() ? 30.0 : 20.0
 
         return VStack(spacing: spacing) {
-            GameButton(title: "冒険を始める", icon: "play.fill", style: .primary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "冒険を始める"), icon: "play.fill", style: .primary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("play")
                 AudioManager.shared.stopBGMMusic()
                 path.append(HomeDestination.game)
@@ -183,37 +183,37 @@ struct HomeView: View {
                 dailyChallengeButton(buttonWidth: buttonWidth)
             }
 
-            GameButton(title: "キャラクター", icon: "person.2.fill", style: .secondary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "キャラクター"), icon: "person.2.fill", style: .secondary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("character")
                 path.append(HomeDestination.characterSelection)
             }
             .slideIn(from: .leading, delay: 0.7)
 
-            GameButton(title: "ランキング", icon: "trophy.fill", style: .secondary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "ランキング"), icon: "trophy.fill", style: .secondary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("ranking")
                 path.append(HomeDestination.ranking)
             }
             .slideIn(from: .leading, delay: 0.8)
 
-            GameButton(title: "ショップ", icon: "bag.fill", style: .secondary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "ショップ"), icon: "bag.fill", style: .secondary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("shop")
                 path.append(HomeDestination.shop)
             }
             .slideIn(from: .leading, delay: 0.85)
 
-            GameButton(title: "実績", icon: "medal.fill", style: .secondary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "実績"), icon: "medal.fill", style: .secondary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("achievements")
                 showAchievements = true
             }
             .slideIn(from: .leading, delay: 0.9)
 
-            GameButton(title: "遊び方", icon: "questionmark.circle.fill", style: .secondary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "遊び方"), icon: "questionmark.circle.fill", style: .secondary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("howto")
                 showTutorial = true
             }
             .slideIn(from: .leading, delay: 0.9)
 
-            GameButton(title: "設定", icon: "gearshape.fill", style: .secondary, maxWidth: buttonWidth) {
+            GameButton(title: String(localized: "設定"), icon: "gearshape.fill", style: .secondary, maxWidth: buttonWidth) {
                 AnalyticsLogger.logHomeButtonTapped("settings")
                 path.append(HomeDestination.settings)
             }
@@ -242,7 +242,7 @@ struct HomeView: View {
                         .font(.fantasyBody())
                         .foregroundColor(isCompleted ? Color(hex: GameColors.success) : Color(hex: GameColors.text))
 
-                    Text(isCompleted ? "本日クリア済み" : "毎日新しい挑戦")
+                    Text(isCompleted ? String(localized: "本日クリア済み") : String(localized: "毎日新しい挑戦"))
                         .font(.fantasyCaption())
                         .foregroundColor(Color(hex: GameColors.text).opacity(0.6))
                 }

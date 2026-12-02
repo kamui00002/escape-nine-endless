@@ -94,9 +94,11 @@ enum ShareTextBuilder {
         } else {
             prefix = "Escape9"
         }
-        let outcome = isVictory ? "\(floor)階クリア" : "\(floor)階で敗北"
         let seconds = Int(elapsedSeconds.rounded())
-        return "\(prefix) → \(outcome) (\(seconds)秒)"
+        // 語順が言語で変わるので、1 つの書式文字列にして翻訳する
+        return isVictory
+            ? String(localized: "\(prefix) → \(floor)階クリア (\(seconds)秒)")
+            : String(localized: "\(prefix) → \(floor)階で敗北 (\(seconds)秒)")
     }
 
     /// 1-9 の position を 3x3 絵文字グリッドに変換。

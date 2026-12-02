@@ -16,11 +16,11 @@ enum CharacterType: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .hero: return "勇者"
-        case .thief: return "盗賊"
-        case .wizard: return "魔法使い"
-        case .elf: return "エルフ"
-        case .knight: return "ナイト"
+        case .hero: return String(localized: "勇者")
+        case .thief: return String(localized: "盗賊")
+        case .wizard: return String(localized: "魔法使い")
+        case .elf: return String(localized: "エルフ")
+        case .knight: return String(localized: "ナイト")
         }
     }
 
@@ -52,15 +52,15 @@ struct Character {
         let skill: Skill
         switch type {
         case .hero:
-            skill = Skill(type: .dash, name: "ダッシュ", description: "2マス移動できる", maxUsage: Constants.heroSkillMaxUsage)
+            skill = Skill(type: .dash, name: String(localized: "ダッシュ"), description: String(localized: "2マス移動できる"), maxUsage: Constants.heroSkillMaxUsage)
         case .thief:
-            skill = Skill(type: .diagonal, name: "斜め移動", description: "斜め方向に移動可能", maxUsage: Constants.thiefSkillMaxUsage)
+            skill = Skill(type: .diagonal, name: String(localized: "斜め移動"), description: String(localized: "斜め方向に移動可能"), maxUsage: Constants.thiefSkillMaxUsage)
         case .wizard:
-            skill = Skill(type: .invisible, name: "透明化", description: "鬼に当たっても無敵", maxUsage: Constants.wizardSkillMaxUsage)
+            skill = Skill(type: .invisible, name: String(localized: "透明化"), description: String(localized: "鬼に当たっても無敵"), maxUsage: Constants.wizardSkillMaxUsage)
         case .elf:
-            skill = Skill(type: .bind, name: "拘束", description: "鬼を\(Constants.bindDurationTurns)ターン停止させる", maxUsage: Constants.elfSkillMaxUsage)
+            skill = Skill(type: .bind, name: String(localized: "拘束"), description: String(localized: "鬼を\(Constants.bindDurationTurns)ターン停止させる"), maxUsage: Constants.elfSkillMaxUsage)
         case .knight:
-            skill = Skill(type: .shield, name: "盾ガード", description: "次の衝突を1回無効化する", maxUsage: Constants.knightSkillMaxUsage)
+            skill = Skill(type: .shield, name: String(localized: "盾ガード"), description: String(localized: "次の衝突を1回無効化する"), maxUsage: Constants.knightSkillMaxUsage)
         }
 
         return Character(

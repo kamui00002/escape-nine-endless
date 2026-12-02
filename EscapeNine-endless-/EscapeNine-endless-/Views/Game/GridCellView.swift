@@ -311,19 +311,19 @@ struct GridCellView: View {
 
     // MARK: - Accessibility Helpers
     private var accessibilityLabel: String {
-        var label = "マス\(position)"
+        var label = String(localized: "マス\(position)")
 
         if isPlayer {
-            label += "、プレイヤーの位置"
+            label += String(localized: "、プレイヤーの位置")
         }
         if isEnemy {
-            label += "、敵の位置"
+            label += String(localized: "、敵の位置")
         }
         if isDisappeared {
-            label += "、消失したマス"
+            label += String(localized: "、消失したマス")
         }
         if !isVisible {
-            label += "、霧で見えないマス"
+            label += String(localized: "、霧で見えないマス")
         }
 
         return label
@@ -331,15 +331,15 @@ struct GridCellView: View {
 
     private var accessibilityHint: String {
         if isDisappeared {
-            return "このマスには移動できません"
+            return String(localized: "このマスには移動できません")
         }
         if !isVisible {
-            return "霧で見えません"
+            return String(localized: "霧で見えません")
         }
         if isAvailable {
-            return "タップして移動先に選択"
+            return String(localized: "タップして移動先に選択")
         }
-        return "移動できないマスです"
+        return String(localized: "移動できないマスです")
     }
 
     private var accessibilityTraits: AccessibilityTraits {

@@ -80,8 +80,8 @@ struct ShopView: View {
                                 // Wizard
                                 ShopItemCard(
                                     icon: "🔮",
-                                    title: "魔法使い",
-                                    description: "透明化スキル: 鬼に当たっても無敵（7回）",
+                                    title: String(localized: "魔法使い"),
+                                    description: String(localized: "透明化スキル: 鬼に当たっても無敵（\(Constants.wizardSkillMaxUsage)回）"),
                                     price: purchaseManager.characterPrice(.wizard),
                                     isPurchased: purchaseManager.isCharacterPurchased(.wizard),
                                     action: {
@@ -97,8 +97,8 @@ struct ShopView: View {
                                 // Elf
                                 ShopItemCard(
                                     icon: "🏹",
-                                    title: "エルフ",
-                                    description: "拘束スキル: 鬼を2ターン停止（4回）",
+                                    title: String(localized: "エルフ"),
+                                    description: String(localized: "拘束スキル: 鬼を\(Constants.bindDurationTurns)ターン停止（\(Constants.elfSkillMaxUsage)回）"),
                                     price: purchaseManager.characterPrice(.elf),
                                     isPurchased: purchaseManager.isCharacterPurchased(.elf),
                                     action: {
@@ -114,8 +114,8 @@ struct ShopView: View {
                                 // Knight
                                 ShopItemCard(
                                     icon: "🛡️",
-                                    title: "ナイト",
-                                    description: "盾ガードスキル: 次の衝突を1回無効化する（2回）",
+                                    title: String(localized: "ナイト"),
+                                    description: String(localized: "盾ガードスキル: 次の衝突を1回無効化する（\(Constants.knightSkillMaxUsage)回）"),
                                     price: purchaseManager.characterPrice(.knight),
                                     isPurchased: purchaseManager.isCharacterPurchased(.knight),
                                     action: {
@@ -138,8 +138,8 @@ struct ShopView: View {
 
                                 ShopItemCard(
                                     icon: "🚫",
-                                    title: "広告削除",
-                                    description: "すべての広告を非表示にします",
+                                    title: String(localized: "広告削除"),
+                                    description: String(localized: "すべての広告を非表示にします"),
                                     price: purchaseManager.adRemovalPrice,
                                     isPurchased: purchaseManager.isAdRemoved,
                                     action: {

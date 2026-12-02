@@ -18,27 +18,42 @@ enum Achievement: String, CaseIterable, Codable {
     case noSkillWin = "素手の達人"
     case speedRunner = "スピードランナー"
     case survivor = "生存者"
-    
+
+    /// 画面に出す名前。rawValue は保存キー（UserDefaults の JSON）なので変えず、表示だけ翻訳する。
+    var title: String {
+        switch self {
+        case .firstWin: return String(localized: "初勝利")
+        case .floor10: return String(localized: "階層10到達")
+        case .floor25: return String(localized: "階層25到達")
+        case .floor50: return String(localized: "階層50到達")
+        case .floor75: return String(localized: "階層75到達")
+        case .floor100: return String(localized: "階層100到達")
+        case .noSkillWin: return String(localized: "素手の達人")
+        case .speedRunner: return String(localized: "スピードランナー")
+        case .survivor: return String(localized: "生存者")
+        }
+    }
+
     var description: String {
         switch self {
         case .firstWin:
-            return "初めて階層をクリアした"
+            return String(localized: "初めて階層をクリアした")
         case .floor10:
-            return "階層10に到達した"
+            return String(localized: "階層10に到達した")
         case .floor25:
-            return "階層25に到達した"
+            return String(localized: "階層25に到達した")
         case .floor50:
-            return "階層50に到達した"
+            return String(localized: "階層50に到達した")
         case .floor75:
-            return "階層75に到達した"
+            return String(localized: "階層75に到達した")
         case .floor100:
-            return "階層100に到達した"
+            return String(localized: "階層100に到達した")
         case .noSkillWin:
-            return "スキルを使わずに階層\(Constants.achievementNoSkillFloor)をクリアした"
+            return String(localized: "スキルを使わずに階層\(Constants.achievementNoSkillFloor)をクリアした")
         case .speedRunner:
-            return "BPM\(Int(Constants.achievementSpeedBPM))以上の階層に到達した"
+            return String(localized: "BPM\(Int(Constants.achievementSpeedBPM))以上の階層に到達した")
         case .survivor:
-            return "階層\(Constants.achievementSurvivorFloor)をクリアした"
+            return String(localized: "階層\(Constants.achievementSurvivorFloor)をクリアした")
         }
     }
     

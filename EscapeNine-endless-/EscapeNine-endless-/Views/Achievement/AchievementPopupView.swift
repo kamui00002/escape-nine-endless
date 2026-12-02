@@ -26,7 +26,7 @@ struct AchievementPopupView: View {
                         .font(.fantasyCaption())
                         .foregroundColor(Color(hex: GameColors.success))
                     
-                    Text(achievement.rawValue)
+                    Text(achievement.title)
                         .font(.fantasyBody())
                         .foregroundColor(.white)
                     
@@ -160,7 +160,7 @@ struct AchievementRow: View {
             
             // テキスト
             VStack(alignment: .leading, spacing: 4) {
-                Text(achievement.rawValue)
+                Text(achievement.title)
                     .font(.fantasyBody())
                     .foregroundColor(isUnlocked ? .white : .white.opacity(0.5))
                 

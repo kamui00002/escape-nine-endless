@@ -185,7 +185,7 @@ struct GameView: View {
                     viewModel.resumeGame()
                 }
             }) {
-                Text(viewModel.gameStatus == .paused ? "再開" : "一時停止")
+                Text(viewModel.gameStatus == .paused ? String(localized: "再開") : String(localized: "一時停止"))
                     .font(.fantasyCaption())
                     .foregroundColor(Color(hex: GameColors.text))
                     .padding(.horizontal, ResponsiveLayout.isIPad() ? 16 : 12)
@@ -418,9 +418,9 @@ struct GameView: View {
     private var specialRuleText: String {
         switch viewModel.specialRule {
         case .none: return ""
-        case .fog: return "霧の呪い: 視界が制限されています"
-        case .disappear: return "崩壊の罠: 消失したマスに注意"
-        case .fogDisappear: return "霧の呪い + 崩壊の罠"
+        case .fog: return String(localized: "霧の呪い: 視界が制限されています")
+        case .disappear: return String(localized: "崩壊の罠: 消失したマスに注意")
+        case .fogDisappear: return String(localized: "霧の呪い + 崩壊の罠")
         }
     }
 
@@ -484,7 +484,7 @@ struct GameView: View {
                     .foregroundColor(Color(hex: GameColors.text).opacity(0.8))
                     .slideIn(from: .bottom, delay: 0.5)
 
-                GameButton(title: "スタート", style: .primary, maxWidth: 200) {
+                GameButton(title: String(localized: "スタート"), style: .primary, maxWidth: 200) {
                     viewModel.nextFloor()
                 }
                 .glow(color: Color(hex: GameColors.available), radius: 20, intensity: 0.9)
@@ -558,14 +558,14 @@ struct GameView: View {
 
                 aiLevelSelector
 
-                GameButton(title: "冒険を始める", style: .primary, maxWidth: 220) {
+                GameButton(title: String(localized: "冒険を始める"), style: .primary, maxWidth: 220) {
                     hasPlayedFirstGame = true
                     isGameStarted = true
                     viewModel.startGame(aiLevel: selectedAILevel)
                 }
                 .shadow(color: Color(hex: GameColors.available).opacity(0.6), radius: 15)
 
-                GameButton(title: "戻る", style: .secondary, maxWidth: 220) {
+                GameButton(title: String(localized: "戻る"), style: .secondary, maxWidth: 220) {
                     dismiss()
                 }
             }
@@ -682,7 +682,7 @@ struct GameView: View {
                     .foregroundColor(Color(hex: GameColors.text))
 
                 VStack(spacing: 16) {
-                    GameButton(title: "再開", style: .primary, maxWidth: 180) {
+                    GameButton(title: String(localized: "再開"), style: .primary, maxWidth: 180) {
                         viewModel.resumeGame()
                     }
                     .shadow(color: Color(hex: GameColors.available).opacity(0.5), radius: 10)

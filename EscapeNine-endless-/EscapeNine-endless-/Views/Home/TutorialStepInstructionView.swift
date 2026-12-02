@@ -73,7 +73,7 @@ struct TutorialStepInstructionView: View {
         TutorialStepInstructionView(
             stepNumber: 1,
             title: "動きを覚える",
-            subtitle: "タップで隣のマスに移動できる"
+            subtitle: "光っている上下左右のマスをタップして移動する"
         )
         Spacer()
     }
@@ -98,7 +98,7 @@ struct TutorialStepInstructionView: View {
     VStack {
         TutorialStepInstructionView(
             stepNumber: 4,
-            title: "10 ターン耐えれば階層クリア"
+            title: "決められたターン数を逃げ切れば階層クリア"
         )
         Spacer()
     }
@@ -111,7 +111,7 @@ struct TutorialStepInstructionView: View {
         TutorialStepInstructionView(
             stepNumber: 2,
             title: "影を避ける",
-            subtitle: "鬼の隣接 8 マスは危険圏。毎ターン 1 マスずつ近づいてくる"
+            subtitle: "鬼の隣接マスは危険圏。毎ターン 1 マスずつ近づいてくる"
         )
         .padding(.horizontal, 100)
         Spacer()

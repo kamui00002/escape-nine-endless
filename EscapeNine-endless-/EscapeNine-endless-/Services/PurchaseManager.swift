@@ -123,7 +123,7 @@ class PurchaseManager: ObservableObject {
         case .knight:
             return storeKitService.priceString(for: .characterKnight)
         default:
-            return "無料"
+            return String(localized: "無料")
         }
     }
     
@@ -184,17 +184,17 @@ class PurchaseManager: ObservableObject {
 
         isLoading = false
         
-        showAlert(title: "復元完了", message: "購入の復元が完了しました")
+        showAlert(title: String(localized: "復元完了"), message: String(localized: "購入の復元が完了しました"))
     }
     
     // MARK: - Alert Helpers
     
     private func showSuccessAlert() {
-        showAlert(title: "購入完了", message: "ご購入ありがとうございます！")
+        showAlert(title: String(localized: "購入完了"), message: String(localized: "ご購入ありがとうございます！"))
     }
     
     private func showErrorAlert(_ error: Error) {
-        showAlert(title: "エラー", message: error.localizedDescription)
+        showAlert(title: String(localized: "エラー"), message: error.localizedDescription)
     }
     
     private func showAlert(title: String, message: String) {
@@ -230,7 +230,7 @@ struct PurchaseButton: View {
             }
         }) {
             HStack {
-                Text(isPurchased ? "購入済み" : title)
+                Text(isPurchased ? String(localized: "購入済み") : title)
                     .font(.fantasyBody())
                 
                 if !isPurchased {

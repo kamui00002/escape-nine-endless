@@ -46,7 +46,7 @@ class RankingService: ObservableObject {
     func submitScore(floor: Int, characterType: String = "hero") {
         let entry = RankingEntry(
             floor: floor,
-            playerName: "あなた",
+            playerName: String(localized: "あなた"),
             characterType: characterType,
             timestamp: Date()
         )

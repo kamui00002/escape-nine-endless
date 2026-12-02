@@ -270,13 +270,13 @@ enum FirebaseError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notAuthenticated:
-            return "認証されていません"
+            return String(localized: "認証されていません")
         case .networkError:
-            return "ネットワークエラーが発生しました"
+            return String(localized: "ネットワークエラーが発生しました")
         case .invalidData:
-            return "データが無効です"
+            return String(localized: "データが無効です")
         case .unknown:
-            return "不明なエラーが発生しました"
+            return String(localized: "不明なエラーが発生しました")
         }
     }
 }

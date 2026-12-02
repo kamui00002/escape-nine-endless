@@ -18,13 +18,13 @@ enum ChallengeCondition: Codable, Equatable {
     var description: String {
         switch self {
         case .characterLock(let type):
-            return "\(type.name)で挑戦"
+            return String(localized: "\(type.name)で挑戦")
         case .noSkillAllowed:
-            return "スキル使用禁止"
+            return String(localized: "スキル使用禁止")
         case .forcedAI(let level):
-            return "鬼の強さ固定: \(level.rawValue)"
+            return String(localized: "鬼の強さ固定: \(level.rawValue)")
         case .startFloor(let floor):
-            return "\(floor)階層スタート"
+            return String(localized: "\(floor)階層スタート")
         }
     }
 
@@ -94,6 +94,6 @@ struct DailyChallenge: Codable {
     var achievedFloor: Int?             // クリア時の到達階層
 
     var displayTitle: String {
-        "デイリーチャレンジ \(date)"
+        String(localized: "デイリーチャレンジ \(date)")
     }
 }

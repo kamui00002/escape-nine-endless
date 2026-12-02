@@ -67,8 +67,8 @@ final class NotificationService {
         }
 
         let content = UNMutableNotificationContent()
-        content.title = "順位が下がりました"
-        content.body = "誰かに抜かれました! 現在 \(newRank) 位"
+        content.title = String(localized: "順位が下がりました")
+        content.body = String(localized: "誰かに抜かれました! 現在 \(newRank) 位")
         content.sound = .default
         content.userInfo = ["type": "overtaken", "new_rank": newRank]
 

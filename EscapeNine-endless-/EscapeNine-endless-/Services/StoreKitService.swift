@@ -21,19 +21,19 @@ enum ProductID: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .characterWizard: return "魔法使い"
-        case .characterElf: return "エルフ"
-        case .characterKnight: return "ナイト"
-        case .removeAds: return "広告削除"
+        case .characterWizard: return String(localized: "魔法使い")
+        case .characterElf: return String(localized: "エルフ")
+        case .characterKnight: return String(localized: "ナイト")
+        case .removeAds: return String(localized: "広告削除")
         }
     }
 
     var description: String {
         switch self {
-        case .characterWizard: return "透明化スキルを持つ魔法使いキャラクター"
-        case .characterElf: return "拘束スキルを持つエルフキャラクター"
-        case .characterKnight: return "盾ガードスキルを持つナイトキャラクター"
-        case .removeAds: return "すべての広告を非表示にします"
+        case .characterWizard: return String(localized: "透明化スキルを持つ魔法使いキャラクター")
+        case .characterElf: return String(localized: "拘束スキルを持つエルフキャラクター")
+        case .characterKnight: return String(localized: "盾ガードスキルを持つナイトキャラクター")
+        case .removeAds: return String(localized: "すべての広告を非表示にします")
         }
     }
 }
@@ -90,7 +90,7 @@ class StoreKitService: ObservableObject {
         } catch {
             logger.error("[StoreKitService] 商品読み込みエラー: \(error.localizedDescription, privacy: .public)")
             purchaseState = .failed(error)
-            errorMessage = "商品情報の取得に失敗しました"
+            errorMessage = String(localized: "商品情報の取得に失敗しました")
         }
     }
     
@@ -128,7 +128,7 @@ class StoreKitService: ObservableObject {
             }
         } catch {
             purchaseState = .failed(error)
-            errorMessage = "購入処理に失敗しました"
+            errorMessage = String(localized: "購入処理に失敗しました")
             throw error
         }
     }
@@ -161,7 +161,7 @@ class StoreKitService: ObservableObject {
             logger.info("[StoreKitService] 購入復元完了")
         } catch {
             purchaseState = .failed(error)
-            errorMessage = "購入の復元に失敗しました"
+            errorMessage = String(localized: "購入の復元に失敗しました")
             logger.error("[StoreKitService] 購入復元エラー: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -348,11 +348,11 @@ enum StoreKitError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .productNotFound:
-            return "商品が見つかりません"
+            return String(localized: "商品が見つかりません")
         case .purchaseFailed:
-            return "購入処理に失敗しました"
+            return String(localized: "購入処理に失敗しました")
         case .verificationFailed:
-            return "購入の検証に失敗しました"
+            return String(localized: "購入の検証に失敗しました")
         }
     }
 }

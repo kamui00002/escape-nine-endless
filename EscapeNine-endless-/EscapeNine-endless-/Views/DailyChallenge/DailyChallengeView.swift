@@ -147,7 +147,7 @@ struct DailyChallengeView: View {
     private var actionButtons: some View {
         VStack(spacing: 12) {
             if !challenge.isCompleted {
-                GameButton(title: "チャレンジ開始", icon: "play.fill", style: .primary, maxWidth: 240) {
+                GameButton(title: String(localized: "チャレンジ開始"), icon: "play.fill", style: .primary, maxWidth: 240) {
                     AudioManager.shared.playSoundEffect(.buttonTap)
                     // pending チャレンジをサービスにセット（GameViewModel が startGame 時に読み取る）
                     DailyChallengeService.shared.pendingChallenge = challenge
@@ -156,12 +156,12 @@ struct DailyChallengeView: View {
                 }
                 .glow(color: Color(hex: GameColors.available), radius: 12, intensity: 0.5)
             } else {
-                GameButton(title: "記録を確認", icon: "checkmark.seal.fill", style: .secondary, maxWidth: 240) {
+                GameButton(title: String(localized: "記録を確認"), icon: "checkmark.seal.fill", style: .secondary, maxWidth: 240) {
                     showAlreadyCompleted = true
                 }
             }
 
-            GameButton(title: "戻る", style: .secondary, maxWidth: 240) {
+            GameButton(title: String(localized: "戻る"), style: .secondary, maxWidth: 240) {
                 dismiss()
             }
         }

@@ -27,7 +27,7 @@ struct SettingsView: View {
                 GameBackground()
 
                 VStack(spacing: 0) {
-                    GameHeader(title: "設定")
+                    GameHeader(title: String(localized: "設定"))
 
                     ScrollView {
                         VStack(spacing: 24) {
@@ -55,7 +55,7 @@ struct SettingsView: View {
     // MARK: - Player Info
 
     private var playerInfoSection: some View {
-        GameCard(title: "冒険者情報") {
+        GameCard(title: String(localized: "冒険者情報")) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("最高到達階層")
@@ -87,7 +87,7 @@ struct SettingsView: View {
     // MARK: - Sprint 1 Issue 02: ゲームプレイ設定 (ワンタップリトライ)
 
     private var gameplaySection: some View {
-        GameCard(title: "ゲームプレイ") {
+        GameCard(title: String(localized: "ゲームプレイ")) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -137,7 +137,7 @@ struct SettingsView: View {
     // MARK: - Sound Settings
 
     private var soundSection: some View {
-        GameCard(title: "サウンド設定") {
+        GameCard(title: String(localized: "サウンド設定")) {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -183,13 +183,13 @@ struct SettingsView: View {
     // MARK: - About
 
     private var aboutSection: some View {
-        GameCard(title: "アプリについて") {
+        GameCard(title: String(localized: "アプリについて")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Escape Nine: Endless")
                     .font(.fantasyBody())
                     .foregroundColor(Color(hex: GameColors.textSecondary))
 
-                Text("バージョン 1.0.0")
+                Text("バージョン \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")")
                     .font(.fantasyCaption())
                     .foregroundColor(Color(hex: GameColors.text).opacity(0.7))
 
@@ -208,7 +208,7 @@ struct SettingsView: View {
     // MARK: - Purchase
 
     private var purchaseSection: some View {
-        GameCard(title: "課金設定") {
+        GameCard(title: String(localized: "課金設定")) {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {

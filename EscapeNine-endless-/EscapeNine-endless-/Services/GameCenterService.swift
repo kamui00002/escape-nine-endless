@@ -17,7 +17,7 @@ class GameCenterService: ObservableObject {
 
     // MARK: - Published Properties
     @Published var isAuthenticated = false
-    @Published var localPlayerName: String = "プレイヤー"
+    @Published var localPlayerName: String = String(localized: "プレイヤー")
     @Published var showLeaderboard = false
 
     // MARK: - Constants

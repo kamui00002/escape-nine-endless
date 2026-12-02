@@ -20,19 +20,19 @@ struct TutorialOverlayView: View {
 
     private let pages: [Page] = [
         Page(
-            title: "影が動き出す",
+            title: String(localized: "影が動き出す"),
             icon: "figure.run",
-            description: "9 マスの結界の中で、影 (敵) があなたを追います"
+            description: String(localized: "9 マスの結界の中で、影 (敵) があなたを追います")
         ),
         Page(
-            title: "1 手で動く",
+            title: String(localized: "1 手で動く"),
             icon: "hand.tap",
-            description: "あなたは隣接マスに 1 手だけ動けます"
+            description: String(localized: "あなたは隣接マスに 1 手だけ動けます")
         ),
         Page(
-            title: "逃げ切れ",
+            title: String(localized: "逃げ切れ"),
             icon: "flag.checkered",
-            description: "影に捕まらないよう、何階まで逃げ切れるか挑戦しましょう"
+            description: String(localized: "影に捕まらないよう、何階まで逃げ切れるか挑戦しましょう")
         )
     ]
 
@@ -76,7 +76,7 @@ struct TutorialOverlayView: View {
                 // 最後の画面でのみ「はじめる」ボタン表示。
                 // スキップボタンは置かない (会議録: 小林の指示)。
                 if currentPage == pages.count - 1 {
-                    GameButton(title: "はじめる", style: .primary, maxWidth: 280) {
+                    GameButton(title: String(localized: "はじめる"), style: .primary, maxWidth: 280) {
                         onComplete()
                     }
                     .glow(color: Color(hex: GameColors.available), radius: 15, intensity: 0.6)

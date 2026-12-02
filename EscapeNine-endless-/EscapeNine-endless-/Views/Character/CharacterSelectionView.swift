@@ -18,7 +18,7 @@ struct CharacterSelectionView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                GameHeader(title: "キャラクター選択")
+                GameHeader(title: String(localized: "キャラクター選択"))
 
                 GeometryReader { geometry in
                     ScrollView {
@@ -221,14 +221,14 @@ struct CharacterCardView: View {
     private var actionButton: some View {
         if isUnlocked {
             GameButton(
-                title: isSelected ? "選択中" : "選択する",
+                title: isSelected ? String(localized: "選択中") : String(localized: "選択する"),
                 style: isSelected ? .primary : .secondary
             ) {
                 onSelect()
             }
         } else {
             GameButton(
-                title: characterType == .thief ? "10階層クリアで解放" : "購入する",
+                title: characterType == .thief ? String(localized: "10階層クリアで解放") : String(localized: "購入する"),
                 style: .danger,
                 withSound: true
             ) {

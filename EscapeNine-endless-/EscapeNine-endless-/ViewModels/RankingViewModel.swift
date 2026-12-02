@@ -52,7 +52,7 @@ class RankingViewModel: ObservableObject {
         do {
             cloudRankings = try await firebaseService.getRankings(limit: 100)
         } catch {
-            errorMessage = "クラウドランキングの取得に失敗しました"
+            errorMessage = String(localized: "クラウドランキングの取得に失敗しました")
             hasError = true
         }
         isLoading = false

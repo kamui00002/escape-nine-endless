@@ -222,8 +222,8 @@ struct ResultView: View {
     private var defeatReasonText: String {
         guard let reason = defeatReason else { return "" }
         switch reason {
-        case .caughtByEnemy: return "敵に捕まった"
-        case .timeOut: return "時間切れ"
+        case .caughtByEnemy: return String(localized: "敵に捕まった")
+        case .timeOut: return String(localized: "時間切れ")
         }
     }
 
