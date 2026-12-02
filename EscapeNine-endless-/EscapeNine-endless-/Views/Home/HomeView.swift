@@ -23,6 +23,7 @@ struct HomeView: View {
     @AppStorage("hasSeenTutorialV1_1") private var hasSeenTutorialV1_1: Bool = false
     @State private var showTutorial = false
     @State private var showOnboardingTutorialV1_1 = false
+    @AppStorage("hasPlayedFirstGame") private var hasPlayedFirstGame: Bool = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -118,6 +119,14 @@ struct HomeView: View {
                 await LeaderboardWatcher.shared.checkAndNotify()
             }
         }
+        .onChange(of: showOnboardingTutorialV1_1) { _, isShowing in
+            // チュートリアルを終えたら、ホームで迷わせずそのまま1階へ。
+            // (スキップした人も同じ。2回目以降は通常どおりホームに留まる)
+            if !isShowing && hasSeenTutorialV1_1 && !hasPlayedFirstGame && path.isEmpty {
+                AudioManager.shared.stopBGMMusic()
+                path.append(HomeDestination.game)
+            }
+        }
         .onChange(of: path) { oldPath, newPath in
             if oldPath.count > newPath.count {
                 // Popped back — check if we left the game
@@ -162,6 +171,7 @@ struct HomeView: View {
 
         return VStack(spacing: spacing) {
             GameButton(title: "冒険を始める", icon: "play.fill", style: .primary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("play")
                 AudioManager.shared.stopBGMMusic()
                 path.append(HomeDestination.game)
             }
@@ -174,31 +184,37 @@ struct HomeView: View {
             }
 
             GameButton(title: "キャラクター", icon: "person.2.fill", style: .secondary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("character")
                 path.append(HomeDestination.characterSelection)
             }
             .slideIn(from: .leading, delay: 0.7)
 
             GameButton(title: "ランキング", icon: "trophy.fill", style: .secondary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("ranking")
                 path.append(HomeDestination.ranking)
             }
             .slideIn(from: .leading, delay: 0.8)
 
             GameButton(title: "ショップ", icon: "bag.fill", style: .secondary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("shop")
                 path.append(HomeDestination.shop)
             }
             .slideIn(from: .leading, delay: 0.85)
 
             GameButton(title: "実績", icon: "medal.fill", style: .secondary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("achievements")
                 showAchievements = true
             }
             .slideIn(from: .leading, delay: 0.9)
 
             GameButton(title: "遊び方", icon: "questionmark.circle.fill", style: .secondary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("howto")
                 showTutorial = true
             }
             .slideIn(from: .leading, delay: 0.9)
 
             GameButton(title: "設定", icon: "gearshape.fill", style: .secondary, maxWidth: buttonWidth) {
+                AnalyticsLogger.logHomeButtonTapped("settings")
                 path.append(HomeDestination.settings)
             }
             .slideIn(from: .leading, delay: 0.95)
@@ -213,6 +229,7 @@ struct HomeView: View {
 
         Button(action: {
             AudioManager.shared.playSoundEffect(.buttonTap)
+            AnalyticsLogger.logHomeButtonTapped("daily")
             path.append(HomeDestination.dailyChallenge)
         }) {
             HStack(spacing: 8) {

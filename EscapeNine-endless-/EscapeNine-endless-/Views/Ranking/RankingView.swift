@@ -301,6 +301,7 @@ struct RankingView: View {
         case "thief": return "🗡️"
         case "wizard": return "🔮"
         case "elf": return "🏹"
+        case "knight": return "🛡️"
         default: return "⚔️"
         }
     }

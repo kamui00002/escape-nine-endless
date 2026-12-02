@@ -32,6 +32,8 @@ struct ResultView: View {
     /// 永続化後の `PlayerViewModel.highestFloor` を参照すると常に false になるため、
     /// GameView 側で更新前の値を渡す。未指定時は 0 で「常に新記録」と扱う安全側。
     var previousBest: Int = 0
+    /// 捕まったターンに別のマスなら助かっていたか（GameViewModel.escapeExistedOnDefeat）
+    var escapeExisted: Bool = false
 
     @StateObject private var playerViewModel = PlayerViewModel()
     @StateObject private var adMobService = AdMobService.shared
@@ -65,7 +67,8 @@ struct ResultView: View {
 
     /// 「あと1マスで生存」を表示すべきか (敗北時 + 隣接死亡時のみ)
     private var shouldShowNearMiss: Bool {
-        result == .lose && nearMissDistance == 1
+        // 時間切れでは出さない。「別のマスなら助かった」ときだけ出す。
+        result == .lose && defeatReason == .caughtByEnemy && escapeExisted
     }
 
     /// Sprint 1: `eg_retry_tapped.seconds_until_tap` の値を返す。
@@ -147,8 +150,11 @@ struct ResultView: View {
 
             if !adShown {
                 adShown = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    InterstitialAdPresenter.show { _ in }
+                // 毎回は出さない（最初の数プレイは無し、以降は数回に1回）
+                if adMobService.registerGameEndAndShouldShowInterstitial() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        InterstitialAdPresenter.show { _ in }
+                    }
                 }
             }
         }
@@ -413,6 +419,7 @@ struct ResultView: View {
             HStack(spacing: 12) {
                 Button(action: {
                     HapticsHelper.impact(.light)
+                    AnalyticsLogger.logShareTapped(floor: floor)
                     showShareSheet = true
                 }) {
                     HStack(spacing: 6) {

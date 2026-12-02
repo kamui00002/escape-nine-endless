@@ -16,23 +16,29 @@ class AIEngine {
     func calculateNextMove(
         from enemyPosition: Int,
         target playerPosition: Int,
-        level: AILevel
+        level: AILevel,
+        blocked: Set<Int> = []
     ) -> Int {
         switch level {
         case .easy:
-            return easyAI(enemyPosition: enemyPosition, playerPosition: playerPosition)
+            return easyAI(enemyPosition: enemyPosition, playerPosition: playerPosition, blocked: blocked)
         case .normal:
-            return normalAI(enemyPosition: enemyPosition, playerPosition: playerPosition)
+            return normalAI(enemyPosition: enemyPosition, playerPosition: playerPosition, blocked: blocked)
         case .hard:
-            return hardAI(enemyPosition: enemyPosition, playerPosition: playerPosition)
+            return hardAI(enemyPosition: enemyPosition, playerPosition: playerPosition, blocked: blocked)
         case .boss:
-            return bossAI(enemyPosition: enemyPosition, playerPosition: playerPosition)
+            return bossAI(enemyPosition: enemyPosition, playerPosition: playerPosition, blocked: blocked)
         }
+    }
+
+    /// 鬼が入れるマス。消失マス（blocked）には入れない。動けなければ空配列（その場に留まる）。
+    private func enemyMoves(from position: Int, blocked: Set<Int>) -> [Int] {
+        GameEngine.shared.getAvailableMoves(from: position).filter { !blocked.contains($0) }
     }
     
     // MARK: - Easy AI
-    private func easyAI(enemyPosition: Int, playerPosition: Int) -> Int {
-        let availableMoves = GameEngine.shared.getAvailableMoves(from: enemyPosition)
+    private func easyAI(enemyPosition: Int, playerPosition: Int, blocked: Set<Int>) -> Int {
+        let availableMoves = enemyMoves(from: enemyPosition, blocked: blocked)
 
         let roll = Double.random(in: 0...1)
         if roll < Constants.easyAIChaseChance {
@@ -60,8 +66,8 @@ class AIEngine {
     }
     
     // MARK: - Normal AI
-    private func normalAI(enemyPosition: Int, playerPosition: Int) -> Int {
-        let availableMoves = GameEngine.shared.getAvailableMoves(from: enemyPosition)
+    private func normalAI(enemyPosition: Int, playerPosition: Int, blocked: Set<Int>) -> Int {
+        let availableMoves = enemyMoves(from: enemyPosition, blocked: blocked)
 
         // 常にプレイヤーに最短距離で近づく（100%追跡）
         if let moveTowardsPlayer = getMoveTowardsPlayer(
@@ -77,8 +83,8 @@ class AIEngine {
     }
     
     // MARK: - Boss AI（追跡確率95%、最短ルート追跡）
-    private func bossAI(enemyPosition: Int, playerPosition: Int) -> Int {
-        let availableMoves = GameEngine.shared.getAvailableMoves(from: enemyPosition)
+    private func bossAI(enemyPosition: Int, playerPosition: Int, blocked: Set<Int>) -> Int {
+        let availableMoves = enemyMoves(from: enemyPosition, blocked: blocked)
 
         let roll = Double.random(in: 0...1)
         if roll < Constants.bossAIChaseChance {
@@ -97,8 +103,8 @@ class AIEngine {
     }
 
     // MARK: - Hard AI
-    private func hardAI(enemyPosition: Int, playerPosition: Int) -> Int {
-        let availableMoves = GameEngine.shared.getAvailableMoves(from: enemyPosition)
+    private func hardAI(enemyPosition: Int, playerPosition: Int, blocked: Set<Int>) -> Int {
+        let availableMoves = enemyMoves(from: enemyPosition, blocked: blocked)
 
         // プレイヤーの次の手を予測
         let predictedPlayerPosition = predictPlayerMove(playerPosition: playerPosition, enemyPosition: enemyPosition)

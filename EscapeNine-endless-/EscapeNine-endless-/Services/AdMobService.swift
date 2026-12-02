@@ -55,6 +55,10 @@ class AdMobService: ObservableObject {
     private var interstitialLoadAttempts = 0
     private let maxLoadAttempts = 3
 
+    // 全画面広告の頻度制御（Constants.interstitial*）
+    private let gamesPlayedKey = "adGamesPlayedCount"
+    private var lastInterstitialShownAt: Date?
+
     #if canImport(GoogleMobileAds)
     private var interstitialAd: InterstitialAd?
     #endif
@@ -172,6 +176,30 @@ class AdMobService: ObservableObject {
             self?.loadInterstitialAd()
         }
         #endif
+    }
+
+    // MARK: - Interstitial Frequency
+
+    /// ゲーム終了ごとに1回呼ぶ。今回のリザルトで全画面広告を出してよいかを返す。
+    /// 最初の interstitialFreeGames 回は出さず、以降は interstitialEveryNGames 回に1回、
+    /// かつ前回表示から interstitialMinIntervalSeconds 以上空いているときだけ true。
+    func registerGameEndAndShouldShowInterstitial() -> Bool {
+        let defaults = UserDefaults.standard
+        let gamesPlayed = defaults.integer(forKey: gamesPlayedKey) + 1
+        defaults.set(gamesPlayed, forKey: gamesPlayedKey)
+
+        guard !isAdRemoved else { return false }
+        guard gamesPlayed > Constants.interstitialFreeGames else { return false }
+        guard (gamesPlayed - Constants.interstitialFreeGames) % Constants.interstitialEveryNGames == 0 else { return false }
+        if let last = lastInterstitialShownAt,
+           Date().timeIntervalSince(last) < Constants.interstitialMinIntervalSeconds {
+            return false
+        }
+        guard isInterstitialAdReady else { return false }
+
+        lastInterstitialShownAt = Date()
+        AnalyticsLogger.logInterstitialShown(gamesPlayed: gamesPlayed)
+        return true
     }
 
     // MARK: - Ad Removal

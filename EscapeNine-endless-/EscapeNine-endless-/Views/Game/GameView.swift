@@ -17,6 +17,8 @@ struct GameView: View {
     /// Sprint 1: `highestFloor` を更新する**直前**の値。ResultView 側で自己ベスト判定に使用。
     /// 永続化後に判定するとベスト値が既に更新済みのため `isPersonalBest` が常に false になる問題を回避。
     @State private var previousBest: Int = 0
+    /// 初めてのプレイかどうか。初回は「準備はできましたか?」を挟まず、そのまま1階を始める。
+    @AppStorage("hasPlayedFirstGame") private var hasPlayedFirstGame: Bool = false
 
     var body: some View {
         ZStack {
@@ -78,8 +80,10 @@ struct GameView: View {
                 pausedOverlay
             }
 
-            if viewModel.isGameStartCountdownActive {
+            if viewModel.isGameStartCountdownActive || viewModel.showGoSignal {
                 gameStartCountdownOverlay
+                    // GO! の間は盤面を触れるようにする（表示だけ残す）
+                    .allowsHitTesting(viewModel.isGameStartCountdownActive)
             }
 
             if viewModel.showGameOverOverlay {
@@ -92,6 +96,16 @@ struct GameView: View {
         }
         .onAppear {
             viewModel.setPlayerViewModel(playerViewModel)
+            if !isGameStarted {
+                if !hasPlayedFirstGame && DailyChallengeService.shared.pendingChallenge == nil {
+                    // 初回: チュートリアル直後に選択肢を増やさない
+                    hasPlayedFirstGame = true
+                    isGameStarted = true
+                    viewModel.startGame(aiLevel: selectedAILevel)
+                } else {
+                    AnalyticsLogger.logGameReadyShown()
+                }
+            }
         }
         .onChange(of: viewModel.gameStatus) {
             if viewModel.gameStatus == .win || viewModel.gameStatus == .lose {
@@ -99,7 +113,10 @@ struct GameView: View {
                 // ResultView の `previousBest` に渡すことで、新記録演出の判定が
                 // 「更新後の値」と比較されて常に false になる不具合を防ぐ。
                 previousBest = playerViewModel.highestFloor
-                playerViewModel.updateHighestFloor(viewModel.currentFloor)
+                // デイリーは途中階から始まることがあるので、通常の最高記録には入れない
+                if !viewModel.lastRunWasDaily {
+                    playerViewModel.updateHighestFloor(viewModel.currentFloor)
+                }
                 showResult = true
             }
         }
@@ -125,7 +142,8 @@ struct GameView: View {
                 nearMissDistance: viewModel.nearMissDistance,
                 playerPosition: viewModel.playerPosition,
                 enemyPosition: viewModel.enemyPosition,
-                previousBest: previousBest
+                previousBest: previousBest,
+                escapeExisted: viewModel.escapeExistedOnDefeat
             )
         }
     }
@@ -540,6 +558,7 @@ struct GameView: View {
                 aiLevelSelector
 
                 GameButton(title: "冒険を始める", style: .primary, maxWidth: 220) {
+                    hasPlayedFirstGame = true
                     isGameStarted = true
                     viewModel.startGame(aiLevel: selectedAILevel)
                 }
@@ -588,10 +607,11 @@ struct GameView: View {
 
     private var gameStartCountdownOverlay: some View {
         ZStack {
-            Color.black.opacity(0.7)
+            // 暗幕はカウント中だけ。GO! の間は盤面が見えるようにする。
+            Color.black.opacity(viewModel.isGameStartCountdownActive ? 0.7 : 0)
                 .ignoresSafeArea()
 
-            if viewModel.gameStartCountdown > 0 {
+            if viewModel.isGameStartCountdownActive && viewModel.gameStartCountdown > 0 {
                 Text("\(viewModel.gameStartCountdown)")
                     .font(.system(size: ResponsiveLayout.isIPad() ? 150 : 120, weight: .black, design: .rounded))
                     .foregroundColor(Color(hex: GameColors.available))

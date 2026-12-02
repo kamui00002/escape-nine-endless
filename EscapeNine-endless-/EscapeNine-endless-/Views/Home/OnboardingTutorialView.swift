@@ -249,7 +249,7 @@ struct OnboardingTutorialView: View {
         case 1:
             return InstructionCopy(
                 title: "動きを覚える",
-                subtitle: "タップで周囲 8 マスのどこへでも移動できる"
+                subtitle: "光っている上下左右のマスをタップして移動する"
             )
         case 2:
             return InstructionCopy(
@@ -264,7 +264,7 @@ struct OnboardingTutorialView: View {
         case 4:
             return InstructionCopy(
                 title: "階層クリア",
-                subtitle: "周囲のマスをタップして 3 ターン逃げ切ろう。本当の旅が始まる"
+                subtitle: "光るマスをタップして 3 ターン逃げ切ろう。本番はカウントが 0 になる前に選ぶ"
             )
         default:
             return InstructionCopy(title: "", subtitle: "")
@@ -278,7 +278,7 @@ struct OnboardingTutorialView: View {
             return BoardConfig(
                 playerPos: 5,
                 enemyPos: nil,
-                highlightedPositions: TutorialBoardGeometry.adjacent8(of: 5),
+                highlightedPositions: TutorialBoardGeometry.adjacent4(of: 5),
                 dangerPositions: []
             )
         case 2:
@@ -287,7 +287,7 @@ struct OnboardingTutorialView: View {
                 playerPos: 1,
                 enemyPos: 9,
                 highlightedPositions: [],
-                dangerPositions: TutorialBoardGeometry.adjacent8(of: 9)
+                dangerPositions: TutorialBoardGeometry.adjacent4(of: 9)
             )
         case 3:
             // 中央プレイヤー + 鬼が隣接 (位置 4) でヒヤリ状態
@@ -295,7 +295,7 @@ struct OnboardingTutorialView: View {
                 playerPos: 5,
                 enemyPos: 4,
                 highlightedPositions: [],
-                dangerPositions: TutorialBoardGeometry.adjacent8(of: 4)
+                dangerPositions: TutorialBoardGeometry.adjacent4(of: 4)
             )
         case 4:
             // 距離最大の安全配置 (Step 4 は枠のみ、演出は別 PR)
@@ -406,7 +406,13 @@ struct OnboardingTutorialView: View {
 
 /// 1〜9 のマス座標を扱うヘルパー (本 View 専用のため private)。
 private enum TutorialBoardGeometry {
-    /// 8 方向隣接マス (要件定義書「縦横斜め 8 方向」)。位置外は除外。
+    /// 上下左右の 4 方向隣接マス。本番のルール (`GameEngine.getAvailableMoves`) と同じ。
+    /// 2026-12: チュートリアルだけ 8 方向で教えていたため、本番で斜めが押せず離脱する原因になっていた。
+    static func adjacent4(of position: Int) -> Set<Int> {
+        Set(GameEngine.shared.getAvailableMoves(from: position))
+    }
+
+    /// 8 方向隣接マス。位置外は除外。(現在は未使用。斜め移動スキルの説明用に残す)
     static func adjacent8(of position: Int) -> Set<Int> {
         guard (1...9).contains(position) else { return [] }
         let row = (position - 1) / 3
@@ -631,7 +637,7 @@ private struct TutorialStep4Game: View {
         guard position != enemyPos else { return false }
         let nextEnemyPos = scriptedEnemyPosition(after: turnsCompleted + 1)
         guard position != nextEnemyPos else { return false }
-        return TutorialBoardGeometry.adjacent8(of: playerPos).contains(position)
+        return TutorialBoardGeometry.adjacent4(of: playerPos).contains(position)
     }
 
     /// 1-indexed ターン後の敵スクリプト位置 (範囲外なら現在位置を維持)。

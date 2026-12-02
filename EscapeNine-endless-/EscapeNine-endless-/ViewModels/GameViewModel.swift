@@ -60,6 +60,18 @@ class GameViewModel: ObservableObject {
     /// 1ゲーム (startGame〜endGame) の経過秒数。ResultView で「今回の挑戦時間: 23秒」表示に使用
     @Published var elapsedSeconds: Double = 0
     private var gameStartTime: Date? = nil
+    /// 階層の最初の1手を待っている間は true。この間は時間切れにならない。
+    @Published private(set) var isWaitingForFirstMove: Bool = false
+    /// 「GO!」表示用。入力は止めない（表示だけ）。
+    @Published private(set) var showGoSignal: Bool = false
+    /// 捕まったターンに、別のマスを選べば助かっていたか（リザルトの「あと1マス」用）
+    @Published private(set) var escapeExistedOnDefeat: Bool = false
+    /// 直前のランがデイリーチャレンジだったか（通常の記録に混ぜないため）
+    @Published private(set) var lastRunWasDaily: Bool = false
+    /// このランで1回でもスキルを使ったか（10階ごとの回復で消えない）
+    private var skillUsedThisRun: Bool = false
+    /// このランで最初の1手を計測済みか
+    private var hasLoggedFirstMove: Bool = false
 
     /// 現在の階層開始時刻。`eg_floor_cleared.clear_seconds` を per-floor で算出するために使用。
     /// `gameStartTime` は 1 ラン通算のため、別管理する。
@@ -178,8 +190,17 @@ class GameViewModel: ObservableObject {
         guard gameStatus == .playing else { return }
         guard !isGameStartCountdownActive else { return }
 
+        // 階層の最初の1手は、タップされるまで待つ（拍は鳴り続けるが時間切れにしない）
+        if pendingPlayerMove == nil && isWaitingForFirstMove {
+            return
+        }
+
+        // 序盤（noTimeoutFloorLimit 階まで）は、時間切れ = その場で足踏み。
+        // 鬼だけが動くので、何もしなければいずれ捕まる。ターンは進めない。
+        let isGraceIdle = pendingPlayerMove == nil && currentFloor <= Constants.noTimeoutFloorLimit
+
         // 移動先が選択されていない → 時間切れゲームオーバー
-        guard let nextPosition = pendingPlayerMove else {
+        guard let nextPosition = pendingPlayerMove ?? (isGraceIdle ? playerPosition : nil) else {
             defeatReason = .timeOut
             showGameOverOverlay = true
             audioManager.pauseBGM()
@@ -191,8 +212,10 @@ class GameViewModel: ObservableObject {
             return
         }
 
-        // 移動可能かチェック（スキルを考慮）
-        let (isValid, shouldConsume) = validateMove(from: playerPosition, to: nextPosition)
+        // 移動可能かチェック（スキルを考慮）。足踏みは検査不要。
+        let (isValid, shouldConsume) = isGraceIdle
+            ? (isValid: true, shouldConsumeSkill: false)
+            : validateMove(from: playerPosition, to: nextPosition)
 
         guard isValid else {
             defeatReason = .caughtByEnemy
@@ -208,8 +231,11 @@ class GameViewModel: ObservableObject {
         // スキル使用回数を消費（ダッシュ、斜め移動の場合）
         if shouldConsume && remainingSkillUses > 0 {
             skillUsageCount += 1
+            skillUsedThisRun = true
         }
-        isSkillActive = false
+        if !isGraceIdle {
+            isSkillActive = false
+        }
 
         // 消失したマスに入っていないかチェック
         if disappearedCells.contains(nextPosition) {
@@ -238,7 +264,8 @@ class GameViewModel: ObservableObject {
             nextEnemyPosition = aiEngine.calculateNextMove(
                 from: enemyPosition,
                 target: playerPosition,
-                level: effectiveAI
+                level: effectiveAI,
+                blocked: disappearedCells
             )
         }
 
@@ -248,8 +275,10 @@ class GameViewModel: ObservableObject {
         pendingPlayerMove = nil
         hasMovedThisTurn = false
 
-        // 移動効果音
-        audioManager.playSoundEffect(.move)
+        // 移動効果音（足踏みのときは鳴らさない）
+        if !isGraceIdle {
+            audioManager.playSoundEffect(.move)
+        }
 
         // すれ違い判定（プレイヤーと鬼が位置を入れ替えた場合）
         let isCrossing = (previousPlayerPosition == nextEnemyPosition && previousEnemyPosition == nextPosition)
@@ -261,6 +290,7 @@ class GameViewModel: ObservableObject {
             if currentSkill.type == .invisible && remainingSkillUses > 0 {
                 // 透明化スキル: 常時有効、衝突時に自動消費
                 skillUsageCount += 1
+                skillUsedThisRun = true
                 // 視覚効果用にフラグを一時的にON
                 isInvisible = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + Constants.invisibilityDuration) { [weak self] in
@@ -270,8 +300,18 @@ class GameViewModel: ObservableObject {
                 // 盾ガード: シールドが有効な間の衝突を1回無効化
                 shieldActive = false
                 skillUsageCount += 1
+                skillUsedThisRun = true
                 comboCount = 0 // 衝突でコンボリセット
             } else {
+                // 別のマスを選んでいれば助かったか（リザルトの「あと1マスで生存」表示用）
+                var candidates = gameEngine.getAvailableMoves(from: previousPlayerPosition)
+                    .filter { !disappearedCells.contains($0) }
+                candidates.append(previousPlayerPosition) // 動かなかった場合
+                escapeExistedOnDefeat = candidates.contains { candidate in
+                    let sameCell = candidate == nextEnemyPosition
+                    let swapped = candidate == previousEnemyPosition && nextEnemyPosition == previousPlayerPosition
+                    return !sameCell && !swapped && candidate != nextPosition
+                }
                 defeatReason = .caughtByEnemy
                 showGameOverOverlay = true
                 audioManager.pauseBGM()
@@ -283,10 +323,15 @@ class GameViewModel: ObservableObject {
             }
         }
 
+        // 足踏みのターンは数えない（逃げた回数だけがクリアに近づく）
+        if isGraceIdle {
+            return
+        }
+
         // ターン進行
         turnCount += 1
 
-        // 10ターンで階層クリア
+        // maxTurns（階層で変わる。Constants.getMaxTurns）で階層クリア
         if turnCount >= maxTurns {
             // 階層クリア表示
             showFloorClear = true
@@ -309,6 +354,14 @@ class GameViewModel: ObservableObject {
                 floor: currentFloor,
                 clearSeconds: clearSec
             )
+
+            // 少し待って自動で次の階へ（ボタンを押せばすぐ進める）
+            let clearedFloor = currentFloor
+            DispatchQueue.main.asyncAfter(deadline: .now() + Constants.floorClearAutoAdvanceSeconds) { [weak self] in
+                guard let self = self else { return }
+                guard self.showFloorClear, self.currentFloor == clearedFloor, self.gameStatus == .playing else { return }
+                self.nextFloor()
+            }
         }
     }
 
@@ -361,7 +414,13 @@ class GameViewModel: ObservableObject {
     }
 
     // MARK: - Game Start Countdown (独立タイマー、1秒間隔固定)
-    private func startGameStartCountdown(completion: @escaping () -> Void) {
+    private func startGameStartCountdown(
+        beats: Int = Constants.gameStartCountdownBeats,
+        completion: @escaping () -> Void
+    ) {
+        // 階層の最初の1手は待つ
+        isWaitingForFirstMove = true
+
         #if DEBUG
         // デバッグ: カウントダウンスキップ
         if playerViewModelInstance?.debugSkipStartCountdown == true {
@@ -373,7 +432,7 @@ class GameViewModel: ObservableObject {
         #endif
 
         isGameStartCountdownActive = true
-        gameStartCountdown = Constants.gameStartCountdownBeats
+        gameStartCountdown = beats
 
         gameStartCountdownTimer?.invalidate()
         gameStartCountdownTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
@@ -389,9 +448,11 @@ class GameViewModel: ObservableObject {
                 if self.gameStartCountdown <= 0 {
                     timer.invalidate()
                     self.gameStartCountdownTimer = nil
-                    // GO! 表示を0.5秒後に消す
+                    // カウント終了と同時に入力を受け付ける。GO! は表示だけ0.5秒残す。
+                    self.isGameStartCountdownActive = false
+                    self.showGoSignal = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                        self?.isGameStartCountdownActive = false
+                        self?.showGoSignal = false
                     }
                     completion()
                 }
@@ -436,6 +497,10 @@ class GameViewModel: ObservableObject {
         floorStartTime = gameStartTime
         elapsedSeconds = 0
         nearMissDistance = 0
+        escapeExistedOnDefeat = false
+        skillUsedThisRun = false
+        hasLoggedFirstMove = false
+        lastRunWasDaily = false
 
         // ターンカウントダウンを初期化
         turnCountdown = Constants.turnCountdownBeats
@@ -482,6 +547,7 @@ class GameViewModel: ObservableObject {
         // 特殊ルール設定
         specialRule = stageManager.getSpecialRule(for: currentFloor)
         updateDisappearedCells()
+        ensurePlayableLayout()
 
         // ボスフロア警告
         if Floor.isBossFloor(currentFloor) {
@@ -590,8 +656,19 @@ class GameViewModel: ObservableObject {
         }
 
         // 次のターンで移動する位置を設定
+        let isFirstSelectionThisTurn = !hasMovedThisTurn
         pendingPlayerMove = position
         hasMovedThisTurn = true
+        isWaitingForFirstMove = false
+
+        if !hasLoggedFirstMove {
+            hasLoggedFirstMove = true
+            let seconds = gameStartTime.map { Date().timeIntervalSince($0) } ?? 0
+            AnalyticsLogger.logFirstMove(floor: currentFloor, secondsSinceStart: seconds)
+        }
+
+        // 選び直しではコンボを数えない（連打で増えるのを防ぐ）
+        guard isFirstSelectionThisTurn else { return }
 
         // コンボシステム：タイミング判定
         let grade = audioManager.checkMoveTimingGrade()
@@ -727,11 +804,21 @@ class GameViewModel: ObservableObject {
 
         enemyStoppedTurns = Constants.bindDurationTurns
         skillUsageCount += 1
+        skillUsedThisRun = true
     }
 
     func nextFloor() {
+        // 自動進行とボタンの二重呼び出しを防ぐ
+        guard showFloorClear else { return }
+
         // クリア表示を非表示
         showFloorClear = false
+
+        // 最終階をクリアしたら、階を進めずに勝利（記録が 101 階になるのを防ぐ）
+        if currentFloor >= Constants.maxFloors {
+            endGame(result: .win)
+            return
+        }
 
         currentFloor += 1
         turnCount = 0
@@ -761,12 +848,6 @@ class GameViewModel: ObservableObject {
         lastTimingGrade = nil
         showBossWarning = false
 
-        // 100階層でクリア
-        if currentFloor > Constants.maxFloors {
-            endGame(result: .win)
-            return
-        }
-
         // 階層に応じたBGM切り替え（範囲が変わった場合のみ）
         let nextBGMType = AudioManager.BGMType.forFloor(currentFloor)
         if audioManager.currentBGMType != nextBGMType {
@@ -786,21 +867,15 @@ class GameViewModel: ObservableObject {
 
         // 特殊ルール設定
         specialRule = stageManager.getSpecialRule(for: currentFloor)
-        updateDisappearedCells()
 
-        // ランダム配置（消失したマスを避ける）
-        let availablePositions = Array(1...9).filter { !disappearedCells.contains($0) }
-        guard availablePositions.count >= 2 else {
-            // 消失したマスが多すぎる場合のフォールバック
-            playerPosition = 1
-            enemyPosition = 9
-            return
-        }
-
-        guard let playerPos = availablePositions.randomElement() else { return }
-        var enemyPos = availablePositions.filter { $0 != playerPos }.randomElement() ?? (playerPos == 1 ? 9 : 1)
+        // 先に配置を決め、その2マスを避けてマスを消す。
+        // そのうえで「プレイヤーが動けない配置」を作り直す。
+        let playerPos = Int.random(in: 1...Constants.gridSize)
+        let enemyPos = (1...Constants.gridSize).filter { $0 != playerPos }.randomElement() ?? (playerPos == 1 ? 9 : 1)
         playerPosition = playerPos
         enemyPosition = enemyPos
+        updateDisappearedCells()
+        ensurePlayableLayout()
 
         // 初回ターンも移動必須
         pendingPlayerMove = nil
@@ -817,10 +892,31 @@ class GameViewModel: ObservableObject {
         }
 
         // ゲーム開始カウントダウン → 完了後にBeatEngine開始
-        startGameStartCountdown { [weak self] in
+        startGameStartCountdown(beats: Constants.floorTransitionCountdownBeats) { [weak self] in
             guard let self = self else { return }
             self.audioManager.resetTurnCountdown()
             self.audioManager.startBGM(bpm: newBPM)
+        }
+    }
+
+    /// マス消失で、プレイヤーの移動先が minLegalMovesAtSpawn 未満なら消すマスを選び直す。
+    /// それでも足りなければ、プレイヤーの隣の消失マスを戻す。
+    private func ensurePlayableLayout() {
+        guard !disappearedCells.isEmpty else { return }
+        func legalMoveCount() -> Int {
+            gameEngine.getAvailableMoves(from: playerPosition)
+                .filter { !disappearedCells.contains($0) }
+                .count
+        }
+        var attempts = 0
+        while legalMoveCount() < Constants.minLegalMovesAtSpawn && attempts < 30 {
+            updateDisappearedCells()
+            attempts += 1
+        }
+        if legalMoveCount() < Constants.minLegalMovesAtSpawn {
+            for neighbor in gameEngine.getAvailableMoves(from: playerPosition) {
+                disappearedCells.remove(neighbor)
+            }
         }
     }
 
@@ -926,14 +1022,17 @@ class GameViewModel: ObservableObject {
             audioManager.playBGMMusic(.gameOver)
         }
 
-        // デイリーチャレンジ完了を記録（勝利時のみ）
-        if result == .win && dailyChallengeMode {
+        // デイリーチャレンジは「1回挑戦したら完了」。勝敗は問わない。
+        // 途中階スタートの条件があるので、通常の記録・ランキングには入れない。
+        let wasDaily = dailyChallengeMode
+        lastRunWasDaily = wasDaily
+        if wasDaily && (result == .win || result == .lose) {
             DailyChallengeService.shared.markCompleted(achievedFloor: currentFloor)
             dailyChallengeMode = false
         }
 
         // スコア送信（ローカル + Game Center + Firebase）
-        if result == .win || result == .lose {
+        if (result == .win || result == .lose) && !wasDaily {
             let characterType = currentCharacter.type.rawValue
             let floor = currentFloor
             RankingService.shared.submitScore(
@@ -951,15 +1050,14 @@ class GameViewModel: ObservableObject {
             }
         }
 
-        // 実績チェック（勝利時のみ）
-        if result == .win {
-            let skillUsed = skillUsageCount > 0
+        // 実績チェック（負けたときも判定する。デイリーは途中階スタートがあるので対象外）
+        if (result == .win || result == .lose) && !wasDaily {
             let currentBPM = stageManager.getBPM(for: currentFloor)
             AchievementManager.shared.checkAchievements(
                 floor: currentFloor,
-                skillUsed: skillUsed,
+                skillUsed: skillUsedThisRun,
                 currentBPM: currentBPM,
-                gameWon: true
+                gameWon: result == .win
             )
         }
     }
@@ -1007,6 +1105,11 @@ class GameViewModel: ObservableObject {
         turnCountdown = Constants.turnCountdownBeats
         gameStartCountdown = 0
         isGameStartCountdownActive = false
+        isWaitingForFirstMove = false
+        showGoSignal = false
+        escapeExistedOnDefeat = false
+        skillUsedThisRun = false
+        hasLoggedFirstMove = false
 
         // Sprint 1: リセット
         gameStartTime = nil

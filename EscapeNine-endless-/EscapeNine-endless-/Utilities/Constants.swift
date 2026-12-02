@@ -61,6 +61,26 @@ enum Constants {
     static let turnCountdownBeats = 3      // 1ターンあたりのカウントダウンビート数
     static let gameStartCountdownBeats = 3 // ゲーム開始カウントダウン
 
+    // 入口の遊びやすさ（2026-12 計画① / docs/plan-update.md）
+    /// この階までは「時間切れ = その場で足踏み」。鬼は動くので、捕まれば負け。
+    static let noTimeoutFloorLimit = 3
+    /// 2階以降の階層開始カウントダウン（1階は gameStartCountdownBeats）
+    static let floorTransitionCountdownBeats = 1
+    /// 階層クリア表示から次の階へ自動で進むまでの秒数
+    static let floorClearAutoAdvanceSeconds = 1.2
+    /// マス消失の配置で、プレイヤーに最低限残す移動先の数
+    static let minLegalMovesAtSpawn = 2
+
+    // 全画面広告の頻度（計画 A11）
+    static let interstitialFreeGames = 3            // 最初の N プレイは出さない
+    static let interstitialEveryNGames = 3          // 以降 N 回に 1 回
+    static let interstitialMinIntervalSeconds = 90.0
+
+    // 実績の条件
+    static let achievementSpeedBPM = 100.0
+    static let achievementNoSkillFloor = 10
+    static let achievementSurvivorFloor = 30
+
     // Countdown Audio
     static let countdownLowFrequency = 440.0   // カウントダウン低音周波数
     static let countdownHighFrequency = 880.0  // カウントダウン高音周波数

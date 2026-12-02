@@ -57,6 +57,12 @@ enum AnalyticsEvent: String {
     case tutorialStarted = "eg_tutorial_started"
     case tutorialStepCompleted = "eg_tutorial_step_completed"
     case tutorialComplete = "eg_tutorial_complete"
+    // 2026-12 計画①: 入口のどこで離脱しているかを見るための追加
+    case homeButtonTapped = "eg_home_button_tapped"
+    case gameReadyShown = "eg_game_ready_shown"
+    case firstMove = "eg_first_move"
+    case shareTapped = "eg_share_tapped"
+    case interstitialShown = "eg_interstitial_shown"
 }
 
 // MARK: - Parameter Keys
@@ -92,6 +98,10 @@ enum AnalyticsParam {
     // v1.1 オンボーディング (Sprint 3)
     static let stepNumber = "step_number"
     static let skipped = "skipped"
+    // 2026-12 計画①
+    static let button = "button"
+    static let secondsSinceStart = "seconds_since_start"
+    static let gamesPlayed = "games_played"
 }
 
 // MARK: - Defeat Reason Values
@@ -279,6 +289,34 @@ struct AnalyticsLogger {
     /// `eg_tutorial_complete` を送信する。
     /// Step 4 完了時 (チュートリアル全体終了) に呼び出す。
     /// - Parameter elapsedSeconds: チュートリアル全体の所要時間 (秒)
+    // MARK: - 2026-12 計画①: 入口の計測
+
+    /// ホームのボタンが押された (`button`: play / daily / character / ranking / shop / achievements / howto / settings)
+    static func logHomeButtonTapped(_ button: String) {
+        log(.homeButtonTapped, parameters: [AnalyticsParam.button: button])
+    }
+
+    /// ゲーム開始前の「準備はできましたか?」画面が表示された
+    static func logGameReadyShown() {
+        log(.gameReadyShown)
+    }
+
+    /// 1 ランで最初に移動先を選べた (ここまで来ない人が「操作が分からない」層)
+    static func logFirstMove(floor: Int, secondsSinceStart: Double) {
+        log(.firstMove, parameters: [
+            AnalyticsParam.floor: floor,
+            AnalyticsParam.secondsSinceStart: secondsSinceStart
+        ])
+    }
+
+    static func logShareTapped(floor: Int) {
+        log(.shareTapped, parameters: [AnalyticsParam.floor: floor])
+    }
+
+    static func logInterstitialShown(gamesPlayed: Int) {
+        log(.interstitialShown, parameters: [AnalyticsParam.gamesPlayed: gamesPlayed])
+    }
+
     static func logTutorialComplete(elapsedSeconds: Double) {
         log(.tutorialComplete, parameters: [
             AnalyticsParam.elapsedSeconds: elapsedSeconds
