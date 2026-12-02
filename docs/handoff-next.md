@@ -82,7 +82,7 @@ Mac / 実機で見てほしい所:
   - `OnboardingTutorialView` は `Image("hero")` / `Image("red_oni")` を直書きしている。
 - まだ無い絵(ユーザーが ChatGPT で作成中): 赤鬼の `glare`(作り直し)、`chomp`、`smug`。盗賊、魔法使い、エルフ、ナイト、青鬼、骸骨、ドラゴンの `normal`。届いたら 256px に縮小して同じ命名で追加する。
 
-- アプリアイコンは案 A(赤鬼の顔、`marketing/icon-candidates/icon-A-oni-face.png`)に決定。首飾りの下端と左右の髪が切れているので、顔を 5% ほど小さくして中央に寄せた仕上げ版を作り、`Assets.xcassets/AppIcon.appiconset/AppIcon.png`(1024×1024)を差し替える。元の顔画像は 256px に縮小したものしかリポジトリに無いので、高解像度が要る場合はユーザーに元画像(ChatGPT で作成した 1254px)をもらう。
+- アプリアイコンは案 A(赤鬼の顔)。2026-12-02 に仕上げ版へ差し替え済み(`Assets.xcassets/AppIcon.appiconset/AppIcon.png`、同じ絵を `marketing/icon-candidates/icon-A-oni-face-final.png` にも保存)。元画像はユーザーが送った `Escape_Nine_02_face_icons_3d.zip` の `red_oni_normal.png`(1254px、背景透明)。顔を 95% に縮めて左右中央・下端揃えで置き、背景は暗い茶色に金色の光を描き直した。元画像の下端で胴が切れているため、下端は揃えて切れ目をアイコンの縁に合わせている。
 
 ### 4. 2 か月目: ゲームの中身
 
