@@ -45,7 +45,23 @@ xcodebuild -scheme EscapeNine-endless- -destination 'id=5B405E6E-0F9F-4715-A97C-
 
 - 曲 A(1〜50 階)、B(51 階以降)、効果音 6 種。リンクは `docs/plan-update.md` 6 章。テイクはユーザーが選ぶ。効果音は指定より長いので切り詰める。
 - `AudioManager.BGMType.forFloor` は現在 1〜30 / 31〜60 / 61〜 の 3 区分。2 区分に変える。
-- キャラ画像は未完成(生成枠の回復待ち)。盤面は顔アイコン、全身はホームなどで使う方針なので、`Character.spriteName` に加えて顔アイコン名と表情の切り替えが要る。現在の画像は 1254px が 9 枚で約 7MB。
+- キャラ画像: 全身 9 枚は新しい絵柄に差し替え済み(コミット `e6408a3`、512px、ファイル名は従来どおり)。ビルドでの表示確認は未。
+- 顔アイコン(256px)を 6 枚追加済み。**画像を入れただけで、コードからはまだ使っていない。**
+
+  | アセット名 | 使う場面 |
+  |---|---|
+  | `face_hero_normal` | 盤面の勇者(通常) |
+  | `face_hero_panic` | 鬼が隣のマスに居るとき |
+  | `face_hero_defeated` | 捕まったとき(目がぐるぐる) |
+  | `face_hero_cheer` | 階層クリア、JUST |
+  | `face_red_oni_normal` | 盤面の赤鬼(通常) |
+  | `face_red_oni_fall` | ニアミスで空振りしたとき |
+
+- 顔アイコンの組み込みでやること:
+  - 盤面(`GridCellView` の `playerSprite` / `enemySprite`)は顔アイコンを表示し、全身はホーム、キャラ選択、リザルトで使う。
+  - 表情は状況で切り替える。アセット名は `face_<キャラ>_<表情>`。該当する表情が無ければ `face_<キャラ>_normal`、それも無ければ全身の絵に戻す(顔アイコンが未作成のキャラがあるため)。
+  - `OnboardingTutorialView` は `Image("hero")` / `Image("red_oni")` を直書きしている。
+- まだ無い絵(ユーザーが ChatGPT で作成中): 赤鬼の `glare`(作り直し)、`chomp`(パクッ)、`smug`(得意顔)。盗賊、魔法使い、エルフ、ナイト、青鬼、骸骨、ドラゴンの `normal`。届いたら 256px に縮小して同じ命名で追加する。
 
 ### 4. 2 か月目: ゲームの中身
 

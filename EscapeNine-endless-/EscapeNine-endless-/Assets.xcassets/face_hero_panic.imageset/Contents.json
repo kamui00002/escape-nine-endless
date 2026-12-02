@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "face_hero_panic.png",
+      "idiom": "universal",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
