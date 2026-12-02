@@ -109,6 +109,7 @@ let spacing = ResponsiveLayout.verticalSpacing(for: geometry)
 - ドット絵は 64x64 ピクセルで統一
 - スキル使用回数は 10 階層ごとにリセット（勇者3/盗賊5/魔法使い7/エルフ4）
 - 新規 View 追加時は `#Preview` を必ず定義（iPhone/iPad 両対応）
+- 画面の文言は日本語と英語の2言語。足すときは `Localizable.xcstrings` に同じキーで `en` と `ja` の両方を足す。`String` 型で渡す文言は `String(localized:)` で包む（詳細は `docs/handoff-next.md` の「文言を足すとき」）
 
 ## Git 運用
 

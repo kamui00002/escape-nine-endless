@@ -6,40 +6,48 @@
 
 ## 先に知っておくこと
 
-- コミット `97b9aa4`(入口の修正一式)は **一度もビルドしていない**。作業した環境に Xcode が無かった。最初にやるのはビルドと、`docs/plan-update.md` 4 章の確認表。
+- ビルドは GitHub Actions(`.github/workflows/ios-build.yml`)で確かめている。`claude/**` ブランチで `EscapeNine-endless-/` 以下を変えて push すると、シミュレータ向けに署名なしでビルドする。**確かめられるのはコンパイルだけ。** 動作は Mac か実機で `docs/plan-update.md` 4 章の確認表を試す。
 - ユーザーは個人開発で、夜だけ作業する。質問は選択式のダイアログで出すと答えやすい。
 - プロジェクトの決まりは `CLAUDE.md`(バランス定数は `Constants.swift`、レイアウトは `ResponsiveLayout` 経由、新しい View には iPhone / iPad の `#Preview`、コミットは日本語のコンベンショナルコミット)。
 - ユーザーの明示が無い限り PR は作らない。
 
 ## 作業一覧(上から順)
 
-### 1. ビルドを通す(最優先)
+### 1. ビルドを通す
 
-```bash
-cd EscapeNine-endless-
-xcodebuild -scheme EscapeNine-endless- -destination 'id=5B405E6E-0F9F-4715-A97C-D2E85987CB53' build
-```
+済(2026-12-02)。コミット `97b9aa4` は修正なしで通った。CI は `Secrets.xcconfig` をダミーで作り、`GoogleService-Info.plist` 無しでビルドしている。依存パッケージの版を固定するファイルがリポジトリに無いので、Mac と違う版が入ることがある。
 
-エラーが出やすいと見ている所:
-
-| 場所 | 懸念 |
-|---|---|
-| `GameViewModel.onTurnDeadline` の `isGraceIdle ? (isValid: true, shouldConsumeSkill: false) : validateMove(...)` | 三項演算子でのタプル型の一致 |
-| `Achievement.checkAchievements` 内のローカル関数 `cleared(_:)` | `@MainActor` クラス内のネスト関数 |
-| `HomeView` の `.onChange(of: showOnboardingTutorialV1_1)` で `path.append` | フルスクリーンを閉じる途中の画面遷移。動かなければ少し遅延させる |
-| `GameView` の `gameStartCountdownOverlay.allowsHitTesting(...)` | 「GO!」表示中に盤面が押せるか |
-| `ResultView` の `defeatReason == .caughtByEnemy` | `DefeatReason?` との比較 |
+実行時の動きで未確認の所: `HomeView` でチュートリアルを閉じた直後の画面遷移(動かなければ少し遅延させる)、「GO!」表示中に盤面が押せるか。
 
 `EscapeNine-endless-Tests/` は Xcode プロジェクトに組み込まれていない(pbxproj に参照なし)。テストを足すなら、先にターゲットへの追加が要る。
 
 ### 2. 入口の残り(計画①の積み残し)
 
-- 英語対応。**英訳の対応表と、組み込み時の注意(実績の保存キーなど)は `docs/localization-en.md` にある。** String Catalog を追加し、View に直書きの日本語(`Text("...")`、`GameButton(title:)`、`Character` / `Skill` / `Achievement` の名前と説明、通知文、シェア文)を移す。プロジェクトの `developmentRegion` は `en`、`knownRegions` は `en, Base` のみ。日本語を基準言語にするか要判断。
-- 無効なマスを押したときの反応(`GridCellView` は `disabled` で無反応。横に震える、動けるマスを強く光らせる)。
-- 曲の再生速度を階の BPM に合わせる(`AudioManager` の `bgmPlayer` に `enableRate` と `rate`。曲の基準 BPM は定数に)。カウント音の 1 拍目と曲の頭を揃える。
-- リザルトで負けた瞬間の盤面を見せる。「自己ベスト!」と「NEW RECORD!」の二重表示を 1 つに。次の目標を 1 行出す。
-- ホームの整理(ボタン 8 個 → 大きな「あそぶ」+ 下部アイコン 4 つ)。`eg_home_button_tapped` の数字を見てから。
-- 通知の許可を起動時から「初めて自己ベストを更新した直後」へ移す。レビュー依頼(`requestReview`)も同じ場面に。
+2026-12-02 に実装済み(コミット `998fd33`、`0ce1830`)。GitHub Actions でコンパイルは確認、**動作は未確認**。
+
+| 項目 | 状態 | 触るときの注意 |
+|---|---|---|
+| 英語対応 | 済 | 対訳は `Localizable.xcstrings`(199 件、日本語と英語)。基準言語は英語のままで、キーは日本語の原文。対応していない言語の端末は英語になる。**文言を足すときはカタログにも足す**(下の「文言を足すとき」) |
+| 無効なマスの反応 | 済 | `GridCellView` は動けないマスも押せる。押すと横に震え、`GridBoardView.invalidTapCount` 経由で動けるマスが光る |
+| 曲の速度を BPM に合わせる | 済 | `AudioManager.setMusicTempo` / `startGameMusicFromTop`。曲の BPM は `Constants.bgm*BaseBPM`(**音声解析での推定値。耳では未確認**)。曲を差し替えたら値も変える |
+| 曲の頭と拍の頭を揃える | 一部 | ラン開始時だけ揃う。階が変わると速度だけ変え、曲は頭に戻さないので、拍の位置はずれていく |
+| リザルト | 済 | `DefeatBoardView`(負けた瞬間の盤面、助かったマスに緑のチェック)。「NEW RECORD!」と「最高記録」「使用キャラクター」の行は削除。次の目標を 1 行表示 |
+| 通知の許可とレビュー依頼 | 済 | 起動時には頼まない。`ResultView.askAfterPersonalBestIfNeeded`。1 回目の自己ベスト(2 階以上)で通知、それより後の自己ベスト(5 階以上)でレビュー。広告が出る回は見送る |
+| ホームの整理 | **未着手** | `eg_home_button_tapped` の数字を見てから決める。このイベントを入れた版はまだ出ていないので、数字が無い |
+
+Mac / 実機で見てほしい所:
+
+- 英語の端末で、ボタンや見出しが折り返したり切れたりしていないか(iPhone SE 幅)。
+- 曲の速さが階の拍と合って聞こえるか。1 階は約 0.58 倍速になるので、不自然なら `Constants.bgm*BaseBPM` を直すか、下限を上げる。
+- リザルトの盤面が iPhone SE と iPad で収まっているか。
+- 動けないマスを押したときの震えと光り方。
+
+文言を足すとき:
+
+- `Text("日本語")` はそのままで翻訳される。`String` 型で渡す所(`GameButton(title:)`、`GameCard(title:)`、モデルの `return`、三項演算子の中)は `String(localized: "日本語")` で包む。
+- `Localizable.xcstrings` に、同じキーで `en` と `ja` の両方を足す。`ja` を入れ忘れると日本語の端末でも英語になる。
+- `\(整数)` はキーでは `%lld`、`\(文字列)` は `%@` になる。
+- 開発者用の設定画面(`#if DEBUG`)とログは訳していない。
 
 ### 3. 素材の組み込み(ユーザーが選んだあと)
 

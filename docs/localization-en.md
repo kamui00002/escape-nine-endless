@@ -2,7 +2,7 @@
 
 作成: 2026-12-02 / 対象: ブランチ `claude/sharp-sagan-ynlb48` の Swift ソース
 
-画面に出る日本語を拾って英訳を付けた。**コードはまだ変えていない。** 組み込み(String Catalog への移行)は `docs/handoff-next.md` の作業 2 で行う。
+画面に出る日本語を拾って英訳を付けた。**2026-12-02 に組み込み済み**(`EscapeNine-endless-/EscapeNine-endless-/Localizable.xcstrings`)。正本はカタログで、この表は訳語を決めたときの記録。
 
 ## 方針
 
