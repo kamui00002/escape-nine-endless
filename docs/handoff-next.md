@@ -65,6 +65,8 @@ xcodebuild -scheme EscapeNine-endless- -destination 'id=5B405E6E-0F9F-4715-A97C-
   - `OnboardingTutorialView` は `Image("hero")` / `Image("red_oni")` を直書きしている。
 - まだ無い絵(ユーザーが ChatGPT で作成中): 赤鬼の `glare`(作り直し)、`chomp`、`smug`。骸骨の `chomp`、`smug`。ドラゴンの表情一式。盗賊、魔法使い、エルフ、ナイト、青鬼、骸骨、ドラゴンの `normal`。届いたら 256px に縮小して同じ命名で追加する。
 
+- アプリアイコンは案 A(赤鬼の顔、`marketing/icon-candidates/icon-A-oni-face.png`)に決定。首飾りの下端と左右の髪が切れているので、顔を 5% ほど小さくして中央に寄せた仕上げ版を作り、`Assets.xcassets/AppIcon.appiconset/AppIcon.png`(1024×1024)を差し替える。元の顔画像は 256px に縮小したものしかリポジトリに無いので、高解像度が要る場合はユーザーに元画像(ChatGPT で作成した 1254px)をもらう。
+
 ### 4. 2 か月目: ゲームの中身
 
 `docs/plan-update.md` 5 章「2 か月目」のとおり。順番は、鬼の予告 → 宝とスタイル点 → 鬼の種類ごとの動き → 有料キャラの調整 → 段位と週間ランキング。
