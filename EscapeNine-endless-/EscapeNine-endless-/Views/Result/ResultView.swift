@@ -335,7 +335,7 @@ struct ResultView: View {
                     if result == .lose, let snapshot = defeatSnapshot {
                         DefeatBoardView(
                             snapshot: snapshot,
-                            playerSprite: playerViewModel.selectedCharacter.spriteName,
+                            playerSprite: Character.getCharacter(for: playerViewModel.selectedCharacter).spriteName,
                             enemySprite: Floor.getEnemySprite(for: floor),
                             size: boardSize
                         )
