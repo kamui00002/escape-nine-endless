@@ -43,15 +43,14 @@ class AudioManager: ObservableObject {
     // MARK: - BGM Types
     enum BGMType: String {
         case menu = "bgm_menu"
-        case early = "bgm_early"    // Floor 1-30
-        case mid = "bgm_mid"        // Floor 31-60
-        case late = "bgm_late"      // Floor 61-100
+        case early = "bgm_early"    // 曲A（冒険調）: Floor 1-50
+        case late = "bgm_late"      // 曲B（ダークなオーケストラ）: Floor 51-100
         case clear = "bgm_clear"    // クリアリザルト
         case gameOver = "bgm_gameover" // ゲームオーバー
 
         var loops: Bool {
             switch self {
-            case .menu, .early, .mid, .late: return true
+            case .menu, .early, .late: return true
             case .clear, .gameOver: return false
             }
         }
@@ -59,8 +58,7 @@ class AudioManager: ObservableObject {
         /// 階層に応じたゲームBGMを返す
         static func forFloor(_ floor: Int) -> BGMType {
             switch floor {
-            case 1...30: return .early
-            case 31...60: return .mid
+            case ...Constants.bgmEarlyMaxFloor: return .early
             default: return .late
             }
         }
@@ -69,7 +67,6 @@ class AudioManager: ObservableObject {
         var baseBPM: Double? {
             switch self {
             case .early: return Constants.bgmEarlyBaseBPM
-            case .mid: return Constants.bgmMidBaseBPM
             case .late: return Constants.bgmLateBaseBPM
             case .menu, .clear, .gameOver: return nil
             }
@@ -239,8 +236,10 @@ class AudioManager: ObservableObject {
     }
 
     private func startBGMPlayer(_ type: BGMType) {
-        guard let url = Bundle.main.url(forResource: type.rawValue, withExtension: "mp3") else {
-            logger.warning("BGM file not found: \(type.rawValue, privacy: .public).mp3")
+        // ゲーム中の曲はループ用に切り出した m4a、それ以外は mp3
+        guard let url = Bundle.main.url(forResource: type.rawValue, withExtension: "m4a")
+                ?? Bundle.main.url(forResource: type.rawValue, withExtension: "mp3") else {
+            logger.warning("BGM file not found: \(type.rawValue, privacy: .public)")
             currentBGMType = nil
             return
         }

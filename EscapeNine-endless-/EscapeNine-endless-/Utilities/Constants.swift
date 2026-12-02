@@ -103,11 +103,14 @@ enum Constants {
     static let achievementNoSkillFloor = 10
     static let achievementSurvivorFloor = 30
 
+    // ゲーム中の曲（docs/plan-update.md 3章: 1〜50階は曲A、51階以降は曲B）
+    /// 曲A を流す最後の階
+    static let bgmEarlyMaxFloor = 50
     // 曲のテンポ（再生速度 = 階の BPM ÷ 曲の BPM）
-    // 2026-12-02 に音声解析で推定した値。耳では未確認。曲を差し替えたらここも変える。
-    static let bgmEarlyBaseBPM = 120.0
-    static let bgmMidBaseBPM = 113.0
-    static let bgmLateBaseBPM = 118.0
+    // 2026-12-02 に音声解析で測った値。曲は 1 拍目から小節単位でループ用に切り出してある。
+    // 曲を差し替えたらここも変える。
+    static let bgmEarlyBaseBPM = 100.97
+    static let bgmLateBaseBPM = 100.06
     /// AVAudioPlayer.rate が受け付ける範囲（0.5〜2.0）に収める
     static let bgmMinPlaybackRate = 0.5
     static let bgmMaxPlaybackRate = 2.0
