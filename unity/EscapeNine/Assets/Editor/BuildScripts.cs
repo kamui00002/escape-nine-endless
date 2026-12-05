@@ -36,12 +36,16 @@ namespace EscapeNine.EditorTools
         // ※ docs の com.souatou.escapenine は古い仕様書(DEVELOPMENT_SWIFT.md)の誤記。旧テスト用分離 bundle: com.yoshidometoru.escapenine.unity。
         private const string IosBundleId = "com.yoshidometoru.EscapeNine-endless-";
         private const string IosTeamId = "B7F79FDM78"; // 元 Swift アプリと同一 Apple Developer チーム
-        private const string IosMinVersion = "15.0";
-        // App Store 提出バージョン: 配信中 1.5.7 (build 21) を「厳密に超える」こと (ASC の要件。超えないと upload 拒否)。
+        private const string IosMinVersion = "15.0"; // 変えたら PodDeploymentTargetPostProcess.MinIosVersion も揃える
+        // App Store 提出バージョン: ASC 上の既存ビルドを「厳密に超える」こと (ASC の要件。超えないと upload 拒否)。
+        // 2026-12-05 時点の ASC 最大は 1.5.9 (build 23・期限切れ) → 1.5.10 (build 24)。
         // トレイン運用 (memory version_train_scheme): 1.5.x トレイン。upload で altool 90186 (train closed) が
         // 出たら MARKETING_VERSION を次番号へ上げて再アップロード (build 番号も +1)。
-        private const string IosMarketingVersion = "1.5.8";
-        private const string IosBuildNumber = "22";
+        private const string IosMarketingVersion = "1.5.10";
+        private const string IosBuildNumber = "24";
+        // ホーム画面用アイコン (IconKind.Application) の素材。App Store 用 1024 (IconPostProcess) と同じ鬼の顔。
+        // Player Settings のアイコン枠が空だと Unity の既定ロゴがホーム画面に出る (build 22 で実際に出ていた)。
+        private const string IosAppIconAssetPath = "Assets/Editor/AdsBuild/AppStoreIcon1024.png";
 
         /// <summary>
         /// デスクトップ(スタンドアロン)専用の PlayerSettings。iOS/Android には影響しない。
@@ -206,9 +210,10 @@ namespace EscapeNine.EditorTools
             PlayerSettings.iOS.appleDeveloperTeamID = IosTeamId;
             PlayerSettings.iOS.appleEnableAutomaticSigning = true; // Xcode 自動署名
             PlayerSettings.iOS.targetOSVersionString = IosMinVersion;
-            // App Store 提出バージョン (配信中 1.5.7/build21 を超える)。更新配信として受理されるために必須。
+            // App Store 提出バージョン (ASC 上の既存ビルドを超える)。更新配信として受理されるために必須。
             PlayerSettings.bundleVersion = IosMarketingVersion;
             PlayerSettings.iOS.buildNumber = IosBuildNumber;
+            ApplyIosAppIcons();
             // 実機ビルドは常に Device SDK。BuildIOSSimulator が SimulatorSDK に切替え得るため、
             // 直後に実機ビルドしても取り残しでシミュレータ SDK のままにならないよう明示的に戻す。
             PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
@@ -219,6 +224,31 @@ namespace EscapeNine.EditorTools
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = false;
             PlayerSettings.allowedAutorotateToLandscapeRight = false;
+        }
+
+        /// <summary>
+        /// ホーム画面用アイコン (IconKind.Application の全サイズ枠) を 1 枚の 1024 素材で埋める。
+        /// 各サイズへの縮小は Unity が Xcode プロジェクト生成時に行う。ProjectSettings.asset は repo 管理外のため、
+        /// 設定の正本はここ (ApplyDesktopPlayerSettings と同じ方針)。
+        /// 素材が無ければ例外で止める — 既定ロゴのまま黙って出荷しないため (BuildIOS の catch がマーカーに書く)。
+        /// </summary>
+        private static void ApplyIosAppIcons()
+        {
+            Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IosAppIconAssetPath);
+            if (icon == null)
+            {
+                throw new FileNotFoundException("iOS アプリアイコンの素材が見つからない: " + IosAppIconAssetPath);
+            }
+
+            // SetIcons は GetIconSizes と同じ長さの配列でないと何もしないので、枠の数だけ同じ素材を並べる。
+            int[] sizes = PlayerSettings.GetIconSizes(NamedBuildTarget.iOS, IconKind.Application);
+            var icons = new Texture2D[sizes.Length];
+            for (int i = 0; i < icons.Length; i++)
+            {
+                icons[i] = icon;
+            }
+            PlayerSettings.SetIcons(NamedBuildTarget.iOS, icons, IconKind.Application);
+            Debug.Log($"[BuildScripts] iOS アプリアイコンを {sizes.Length} 枠に設定: {IosAppIconAssetPath}");
         }
 
         private static void WriteResultMarker(string markerPath, BuildReport report, string outputPath)
