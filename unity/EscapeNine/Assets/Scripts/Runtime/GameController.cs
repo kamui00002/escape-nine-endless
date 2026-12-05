@@ -328,7 +328,11 @@ namespace EscapeNine.Runtime
             // デバッグ上書き (bpmOverride) はレリック乗算の対象外 (デバッグ値が最優先)。
             double bpm = bpmOverride > 0 ? bpmOverride : ApplyRelicBpm(Floor.CalculateBPM(Session.CurrentFloor));
 
-            if (Session.IsBossFloor) OnBossWarning?.Invoke(); // Swift: showBossWarning (2秒消去は UI 側)
+            if (Session.IsBossFloor)
+            {
+                OnBossWarning?.Invoke(); // Swift: showBossWarning (2秒消去は UI 側)
+                _audio.PlaySfx("sfx_boss");
+            }
 
             BeginStartCountdown(bpm, skipCountdown);
 
@@ -390,6 +394,7 @@ namespace EscapeNine.Runtime
             if (Session.SelectMove(position, grade))
             {
                 LastTimingGrade = grade; // 表示の 0.8 秒後リセットは UI 側の責務
+                if (grade == TimingGrade.Just) _audio.PlaySfx("sfx_just");
                 OnStateChanged?.Invoke();
             }
         }
@@ -655,7 +660,11 @@ namespace EscapeNine.Runtime
             }
 #endif
 
-            if (Session.IsBossFloor) OnBossWarning?.Invoke();
+            if (Session.IsBossFloor)
+            {
+                OnBossWarning?.Invoke();
+                _audio.PlaySfx("sfx_boss");
+            }
 
             BeginStartCountdown(bpm, skipCountdown);
             OnStateChanged?.Invoke();
@@ -887,6 +896,8 @@ namespace EscapeNine.Runtime
             {
                 case TurnResult.Continued:
                     _audio.PlaySfx("move");
+                    // ニアミス: 鬼がさっきまで自分のいたマスに入った (Swift: showEnemyWhiff)
+                    if (Session.EnemyPosition == previousPlayerPosition) _audio.PlaySfx("sfx_near_miss");
                     TurnCountdown = EffectiveTurnBeats; // Swift: onBeat 側の turnCountdown リセット相当 + Phase 5b #16 刻の猶予
                     OnTurnResolved?.Invoke(result);
                     // Phase 5c: ボス階内で 2 ターンごとにパターンが切り替わる (Core が _bossPatternTurnCounter を
@@ -935,6 +946,10 @@ namespace EscapeNine.Runtime
                     if (Session.PlayerPosition != previousPlayerPosition)
                     {
                         _audio.PlaySfx("move");
+                    }
+                    if ((Session.LastDefeatReason ?? DefeatReason.CaughtByEnemy) == DefeatReason.CaughtByEnemy)
+                    {
+                        _audio.PlaySfx("sfx_eaten"); // 捕まった時の食べられ音
                     }
                     OnTurnResolved?.Invoke(result);
                     HandleDefeat(Session.LastDefeatReason ?? DefeatReason.CaughtByEnemy);
@@ -1061,7 +1076,7 @@ namespace EscapeNine.Runtime
             }
             else
             {
-                _audio.PlaySfx("gameover");        // Swift: playSoundEffect(.gameOver)
+                // 旧 gameover 効果音は廃止 (新ジングル bgm_gameover と sfx_eaten に役割を移した)
                 _audio.PlayResultBgm(won: false);
             }
 

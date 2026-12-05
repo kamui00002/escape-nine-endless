@@ -254,9 +254,8 @@ namespace EscapeNine.Runtime
         /// <summary>階層 → BGM ファイル名。切替判定にも使えるよう公開。</summary>
         public static string BgmNameForFloor(int floor)
         {
-            if (floor >= 1 && floor <= 30) return "bgm_early";
-            if (floor >= 31 && floor <= 60) return "bgm_mid";
-            return "bgm_late";
+            // 曲A (1〜50階) / 曲B (51階〜)。bgm_mid は現在未使用 (ファイルは残置)。
+            return floor <= EscapeNine.Core.GameConfig.BgmEarlyMaxFloor ? "bgm_early" : "bgm_late";
         }
 
         // MARK: - Heartbeat Loop (Swift: startHeartbeatLoop / stopHeartbeatLoop、オンボーディング Step 3 用)

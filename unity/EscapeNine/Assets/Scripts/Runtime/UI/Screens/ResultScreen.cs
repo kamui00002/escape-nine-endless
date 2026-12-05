@@ -303,6 +303,13 @@ namespace EscapeNine.Runtime.UI
             ApplyData();
             PlayEntranceEffects(); // Phase4 juice: 表示データ確定後に演出を開始 (ApplyData のロジックには手を入れない)
 
+            // 自己ベスト更新ファンファーレ。リザルト BGM を止めてから鳴らす (Swift: ResultView.onAppear)
+            if (_data.IsNewBest && _data.Floor >= GameConfig.PersonalBestPromptMinFloor && App.I != null)
+            {
+                App.I.Audio.StopBgm();
+                App.I.Audio.PlaySfx("sfx_new_record");
+            }
+
             // Swift: onAppear の Haptic (win=heavy / lose=medium) は Phase 4 送り。
             // Swift: InterstitialAdPresenter.show (表示 0.5 秒後) は Phase 3 (広告) のため置かない。
         }

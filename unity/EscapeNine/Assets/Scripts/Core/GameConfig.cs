@@ -13,6 +13,12 @@ namespace EscapeNine.Core
 
         // Game Progress
         public const int MaxFloors = 100;
+
+        /// <summary>自己ベスト更新ファンファーレ (sfx_new_record) を鳴らす最低階層。Swift: Constants.personalBestPromptMinFloor</summary>
+        public const int PersonalBestPromptMinFloor = 2;
+
+        /// <summary>BGM 切替: この階層までは曲A (bgm_early)、以降は曲B (bgm_late)。</summary>
+        public const int BgmEarlyMaxFloor = 50;
         public const int BaseTurns = 5;
         public const int TurnsPerFloorStep = 10; // 10階ごとにターン数+1
 
