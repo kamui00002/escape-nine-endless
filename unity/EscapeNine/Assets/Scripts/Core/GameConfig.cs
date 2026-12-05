@@ -37,6 +37,10 @@ namespace EscapeNine.Core
         public const double BeatCheckInterval = 0.01;   // 10msごとにチェック
         public const double InvisibilityDuration = 0.1; // 透明化スキルの持続時間（秒）
 
+        // 顔アイコンの表情 (Swift: Constants.enemyWhiffDisplaySeconds / catchSmugDelaySeconds)
+        public const double EnemyWhiffDisplaySeconds = 0.6; // 鬼が空振りして転ぶ顔を出しておく秒数
+        public const double CatchSmugDelaySeconds = 0.7;    // 捕まったとき、パクッの顔から得意顔に変わるまでの秒数
+
         // BPM曲線（べき乗曲線: BPM = start + (end - start) * (floor/99)^exponent）
         public const double BpmCurveStart = 70.0;   // Floor 1
         public const double BpmCurveEnd = 200.0;    // Floor 100

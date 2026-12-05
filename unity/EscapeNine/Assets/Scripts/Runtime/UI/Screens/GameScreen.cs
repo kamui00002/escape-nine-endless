@@ -166,6 +166,13 @@ namespace EscapeNine.Runtime.UI
         private Image _gameOverBg;
         private TextMeshProUGUI _gameOverIcon;
         private TextMeshProUGUI _gameOverText;
+        /// <summary>捕まったときに出す鬼の顔 (パクッ → 得意顔)。Swift: gameOverOverlay の CharacterFace 画像。</summary>
+        private Image _gameOverFace;
+        private Coroutine _catchSmugRoutine;
+
+        /// <summary>捕まった表示の最中か (盤面の顔: 自分は目がぐるぐる、鬼はパクッ)。
+        /// Swift: showGameOverOverlay &amp;&amp; defeatReason == .caughtByEnemy。</summary>
+        private bool _caughtOverlayShowing;
 
         private GameObject _bossOverlay;
         private TextMeshProUGUI _bossFloorLabel;
@@ -761,6 +768,13 @@ namespace EscapeNine.Runtime.UI
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_gameOverIcon.transform, 0.5f, 0.60f, 0.5f, 0.12f);
 
+            // 捕まったときは「！」の代わりに鬼の顔 (Swift: 一辺 = 画面の短辺 × 0.55)。
+            // 文字 (0.465〜0.535) と重ならないよう、その上 (0.55〜0.77) に置く。
+            _gameOverFace = UIFactory.SpriteImage(overlay, "EnemyFace", null);
+            _gameOverFace.raycastTarget = false;
+            UIFactory.Place((RectTransform)_gameOverFace.transform, 0.5f, 0.66f, 0.55f, 0.22f);
+            _gameOverFace.gameObject.SetActive(false);
+
             _gameOverText = UIFactory.Label(overlay, "Text", "捕まった！", 90, UITheme.Warning,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_gameOverText.transform, 0.5f, 0.50f, 0.9f, 0.07f);
@@ -890,6 +904,7 @@ namespace EscapeNine.Runtime.UI
                 _gradeShownAt = -1f;
                 var session = (App.I != null && App.I.Game != null) ? App.I.Game.Session : null;
                 RefreshComboRow(session);
+                if (session != null) RenderBoard(session); // JUST で喜んでいた顔を戻す
             }
         }
 
@@ -1058,7 +1073,22 @@ namespace EscapeNine.Runtime.UI
             _gameOverIcon.color = caught ? UITheme.Warning : BeatIndicatorWidget.SwiftOrange;
             _gameOverText.text = caught ? "捕まった！" : "時間切れ！";
             _gameOverText.color = caught ? UITheme.Warning : BeatIndicatorWidget.SwiftOrange;
+
+            // 捕まった: 鬼がパクッと食べて、catchSmugDelaySeconds 後に得意顔になる (Swift: showCatchSmug)
+            _caughtOverlayShowing = caught;
+            _gameOverIcon.gameObject.SetActive(!caught);
+            _gameOverFace.gameObject.SetActive(caught);
+            if (_catchSmugRoutine != null) StopCoroutine(_catchSmugRoutine);
+            _catchSmugRoutine = null;
+            var session = App.I.Game.Session;
+            if (caught && session != null)
+            {
+                string enemy = Floor.GetEnemySprite(session.CurrentFloor);
+                _gameOverFace.sprite = UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName(enemy, FaceExpression.Chomp));
+                _catchSmugRoutine = StartCoroutine(ShowCatchSmugAfterDelay(enemy));
+            }
             _gameOverOverlay.SetActive(true);
+            if (session != null) RenderBoard(session); // 盤面の顔も「捕まった」顔に切り替える
             // 1.5 秒後の EndGame → OnStateChanged がリザルトへ遷移させる (OnHide で消える)
 
             // 担当A juice: 敗北の「間」— ヒットストップ + 盤面シェイク + 赤フラッシュ + 破片
@@ -1067,6 +1097,15 @@ namespace EscapeNine.Runtime.UI
             _board.FlashPlayer(UITheme.Warning);
             _board.BurstAtPlayer(UITheme.Warning);
             if (_cameraRig != null) _cameraRig.Impulse(0.08f); // Wave 3 (b): 死亡時のカメラインパルス
+        }
+
+        /// <summary>捕まった表示で、パクッの顔から得意顔へ切り替える (Swift: asyncAfter(catchSmugDelaySeconds))。</summary>
+        private IEnumerator ShowCatchSmugAfterDelay(string enemySpriteName)
+        {
+            yield return new WaitForSeconds((float)GameConfig.CatchSmugDelaySeconds);
+            _gameOverFace.sprite = UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName(enemySpriteName, FaceExpression.Smug));
+            FxKit.PunchScale(this, (RectTransform)_gameOverFace.transform); // Swift: spring アニメで顔が切り替わる
+            _catchSmugRoutine = null;
         }
 
         private void HandleBossWarning()
@@ -1597,6 +1636,7 @@ namespace EscapeNine.Runtime.UI
                     break;
             }
             RefreshComboRow(App.I.Game.Session);
+            if (App.I.Game.Session != null) RenderBoard(App.I.Game.Session); // JUST なら喜ぶ顔にする
         }
 
         /// <summary>全ての一時表示 (オーバーレイ・トースト・判定) を閉じ、コルーチンを破棄する。</summary>
@@ -1607,6 +1647,14 @@ namespace EscapeNine.Runtime.UI
             _bossHideRoutine = null;
             _skillResetRoutine = null;
             _gradeShownAt = -1f;
+            _catchSmugRoutine = null;
+            _caughtOverlayShowing = false;
+            if (_gameOverFace != null)
+            {
+                _gameOverFace.gameObject.SetActive(false);
+                _gameOverFace.transform.localScale = Vector3.one; // PunchScale の途中で止まった場合の残留を戻す
+            }
+            if (_gameOverIcon != null) _gameOverIcon.gameObject.SetActive(true);
 
             // 担当A juice: 画面再表示時に前ランの衝突/コンボ差分を誤検知しないようリセットする
             _prevIsInvisible = false;
@@ -1841,10 +1889,27 @@ namespace EscapeNine.Runtime.UI
             }
         }
 
-        /// <summary>盤面再描画。スプライトはキャラ / 階層帯が変わった時だけロードし直す。</summary>
+        /// <summary>
+        /// 盤面再描画。キャラは顔アイコンを出し、状況で表情を変える (Swift: GameView の CharacterFace.imageName)。
+        /// 顔が無いキャラ・表情は通常顔 → 全身の絵の順に戻す。スプライトは名前が変わった時だけロードし直す。
+        /// </summary>
         private void RenderBoard(GameSession session)
         {
-            string playerName = session.CurrentCharacter.SpriteName;
+            var game = App.I.Game;
+
+            // 鬼が上下左右の隣に居るか。霧で鬼が見えないときは表情で位置を教えない
+            // (今の霧は隣のマスが必ず見えるので実際には変わらないが、見える範囲の変更に備える)。
+            bool enemyAdjacent = session.IsCellVisible(session.EnemyPosition)
+                && CharacterFace.IsEnemyAdjacent(session.PlayerPosition, session.EnemyPosition);
+            // JUST は表示中 (0.8 秒) だけ喜ぶ。GameController.LastTimingGrade は次の移動まで残るため、表示時刻で区切る。
+            bool justShowing = _gradeShownAt >= 0f && game.LastTimingGrade == TimingGrade.Just;
+
+            FaceExpression playerFace = CharacterFace.PlayerExpression(
+                _caughtOverlayShowing, game.IsFloorClearPending, justShowing, game.ShowEnemyWhiff, enemyAdjacent);
+            FaceExpression enemyFace = CharacterFace.EnemyExpression(
+                _caughtOverlayShowing, game.ShowEnemyWhiff, enemyAdjacent, session.EnemyStoppedTurns);
+
+            string playerName = UIFactory.ResolveFaceSpriteName(session.CurrentCharacter.SpriteName, playerFace);
             if (playerName != _playerSpriteName)
             {
                 _playerSpriteName = playerName;
@@ -1852,14 +1917,13 @@ namespace EscapeNine.Runtime.UI
             }
 
             // 鬼の帯: 1-25 赤鬼 / 26-50 青鬼 / 51-75 骸骨 / 76-100 ドラゴン (正本: Floor.getEnemySprite)。
-            // ボス階 (10の倍数) は専用ボススプライト "{enemy}_boss" を優先。未生成ゾーンは通常鬼へフォールバック。
-            string baseEnemy = Floor.GetEnemySprite(session.CurrentFloor);
-            string enemyName = session.IsBossFloor ? baseEnemy + "_boss" : baseEnemy;
+            // ボス階 (10の倍数) も通常の鬼の絵。旧ドット絵の専用ボス絵 ({enemy}_boss) は新しい絵柄と合わないため
+            // 2026-12-06 に廃止 (オーナー判断)。ボス階の区別は床の赤い明滅とボス警告 (音・表示) に任せる。
+            string enemyName = UIFactory.ResolveFaceSpriteName(Floor.GetEnemySprite(session.CurrentFloor), enemyFace);
             if (enemyName != _enemySpriteName)
             {
                 _enemySpriteName = enemyName; // 要求名を記録 (次フレームの再ロード防止)
                 _enemySprite = UIFactory.LoadSprite(enemyName);
-                if (_enemySprite == null) _enemySprite = UIFactory.LoadSprite(baseEnemy); // ボス絵が無いゾーンは通常鬼
             }
 
             _board.Render(session, session.Status != GameStatus.Playing, _playerSprite, _enemySprite);

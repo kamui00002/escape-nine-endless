@@ -306,6 +306,7 @@ namespace EscapeNine.Runtime
             LastTimingGrade = null;
             IsFloorClearPending = false;
             IsInvisible = false; // 前ランの透明化表示フラグを持ち越さない
+            ShowEnemyWhiff = false; // 前ランの空振り表示を持ち越さない (Swift: startGame の showEnemyWhiff = false)
 
             // Phase 5c: 分岐ルート/ボスパターンの状態も完全にラン限りで持ち越さない。
             IsRouteChoicePending = false;
@@ -628,6 +629,7 @@ namespace EscapeNine.Runtime
             // Phase 5a: レリック選択が済むまで次階層へ進ませない。
             if (IsRelicDraftPending) return;
             IsFloorClearPending = false;
+            ShowEnemyWhiff = false; // Swift: nextFloor() の showEnemyWhiff = false
 
             // Phase 5c: 選んだルートを「その1階層限定」で Core へ渡す。既定 Safe なら従来挙動。
             var advance = Session.NextFloor(_pendingRouteChoice);
@@ -738,6 +740,7 @@ namespace EscapeNine.Runtime
             _lastBroadcastBossPattern = null;
             _lastBroadcastBossFloor = -1;
             LastTimingGrade = null;
+            ShowEnemyWhiff = false; // StopAllCoroutines で解除コルーチンも止まるので、ここで戻す
             TurnCountdown = _turnBeats;
 
             if (Session != null) Session.Status = GameStatus.Idle; // Swift: gameStatus = .idle
@@ -822,6 +825,14 @@ namespace EscapeNine.Runtime
             OnStateChanged?.Invoke();
         }
 
+        /// <summary>空振りの表示を enemyWhiffDisplaySeconds 後に解除し、盤面の顔を戻す (Swift: asyncAfter 相当)。</summary>
+        private IEnumerator ClearEnemyWhiffAfterDelay()
+        {
+            yield return new WaitForSeconds((float)GameConfig.EnemyWhiffDisplaySeconds);
+            ShowEnemyWhiff = false;
+            OnStateChanged?.Invoke();
+        }
+
         /// <summary>透明化の視覚フラグを invisibilityDuration 後に解除 (Swift: asyncAfter 相当)。</summary>
         private IEnumerator ClearInvisibleAfterDelay()
         {
@@ -875,10 +886,17 @@ namespace EscapeNine.Runtime
         /// </summary>
         public bool IsInvisible { get; private set; }
 
+        /// <summary>
+        /// 鬼が、さっきまでプレイヤーが居たマスに飛び込んで空振りした直後だけ true (盤面の顔: 鬼は転ぶ・自分は喜ぶ)。
+        /// Swift: GameViewModel.showEnemyWhiff (enemyWhiffDisplaySeconds 後に false)。
+        /// </summary>
+        public bool ShowEnemyWhiff { get; private set; }
+
         /// <summary>締切拍のターン解決。ルールは GameSession.ResolveTurn が全て担う。</summary>
         private void ResolveTurnNow()
         {
             int previousPlayerPosition = Session.PlayerPosition;
+            int previousEnemyPosition = Session.EnemyPosition;
             int skillUsesBefore = Session.SkillUsageCount;
             var result = Session.ResolveTurn();
 
@@ -896,8 +914,14 @@ namespace EscapeNine.Runtime
             {
                 case TurnResult.Continued:
                     _audio.PlaySfx("move");
-                    // ニアミス: 鬼がさっきまで自分のいたマスに入った (Swift: showEnemyWhiff)
-                    if (Session.EnemyPosition == previousPlayerPosition) _audio.PlaySfx("sfx_near_miss");
+                    // ニアミス: 鬼がさっきまで自分のいたマスに入った (Swift: showEnemyWhiff)。
+                    // 鬼が動いていない (拘束中など) ときは空振りにしない (Swift と同じ条件)。
+                    if (CharacterFace.IsEnemyWhiff(previousPlayerPosition, previousEnemyPosition, Session.EnemyPosition))
+                    {
+                        _audio.PlaySfx("sfx_near_miss");
+                        ShowEnemyWhiff = true;
+                        StartCoroutine(ClearEnemyWhiffAfterDelay());
+                    }
                     TurnCountdown = EffectiveTurnBeats; // Swift: onBeat 側の turnCountdown リセット相当 + Phase 5b #16 刻の猶予
                     OnTurnResolved?.Invoke(result);
                     // Phase 5c: ボス階内で 2 ターンごとにパターンが切り替わる (Core が _bossPatternTurnCounter を

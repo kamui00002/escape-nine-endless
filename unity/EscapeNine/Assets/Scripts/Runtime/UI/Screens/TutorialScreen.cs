@@ -500,14 +500,17 @@ namespace EscapeNine.Runtime.UI
             int enemyPos = page.Playable ? _enemyPos : page.EnemyPos;
             if (position == enemyPos)
             {
-                var enemy = UIFactory.SpriteImage(cell, "Enemy", UIFactory.LoadSprite("red_oni"));
+                // 盤面と同じく顔アイコン (Swift: OnboardingTutorialView の CharacterFace.imageName(.normal))
+                var enemy = UIFactory.SpriteImage(cell, "Enemy",
+                    UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName("red_oni", FaceExpression.Normal)));
                 enemy.raycastTarget = false; // 図解用: セルのタップ判定を邪魔しない
                 UIFactory.Place((RectTransform)enemy.transform, 0.5f, 0.5f, SpriteInCellRatio, SpriteInCellRatio);
             }
             else if (position == playerPos)
             {
                 // Swift 正本どおり常に hero を表示 (選択キャラには追従しない)
-                var player = UIFactory.SpriteImage(cell, "Player", UIFactory.LoadSprite("hero"));
+                var player = UIFactory.SpriteImage(cell, "Player",
+                    UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName("hero", FaceExpression.Normal)));
                 player.raycastTarget = false;
                 UIFactory.Place((RectTransform)player.transform, 0.5f, 0.5f, SpriteInCellRatio, SpriteInCellRatio);
             }

@@ -26,6 +26,7 @@ paths:
 | `Services/AnalyticsEvents.swift` | `Runtime/Analytics/AnalyticsService.cs` |
 | `ViewModels/PlayerViewModel.swift` + `Services/AudioManager.swift`（永続化） | `Runtime/PlayerState.cs` |
 | `Services/RankingService.swift` | `Runtime/RankingStore.cs` |
+| `Utilities/CharacterFace.swift` + `GameViewModel.playerExpression` / `enemyExpression`（顔アイコンと表情） | `Core/CharacterFace.cs` + `Runtime/UI/Screens/GameScreen.cs`（`RenderBoard`） |
 
 ## ルール
 

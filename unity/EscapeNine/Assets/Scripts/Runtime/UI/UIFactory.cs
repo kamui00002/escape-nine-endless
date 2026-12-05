@@ -193,6 +193,27 @@ namespace EscapeNine.Runtime.UI
             return sprite;
         }
 
+        /// <summary>Resources/Sprites に有るかどうかの記録 (顔アイコンの有無を毎フレーム調べ直さないため)。</summary>
+        private static readonly Dictionary<string, bool> _spriteExistsCache = new Dictionary<string, bool>();
+
+        /// <summary>
+        /// キャラの顔アイコンの画像名を返す (Swift: CharacterFace.imageName)。
+        /// "face_<キャラ>_<表情>" → "face_<キャラ>_normal" → 全身の絵 (spriteName) の順に、有るものを選ぶ。
+        /// 顔が無いキャラが多いので、無いときに LoadSprite のような警告は出さない。
+        /// </summary>
+        public static string ResolveFaceSpriteName(string spriteName, EscapeNine.Core.FaceExpression expression)
+        {
+            return EscapeNine.Core.CharacterFace.ResolveImageName(spriteName, expression, SpriteExists);
+        }
+
+        private static bool SpriteExists(string name)
+        {
+            if (_spriteExistsCache.TryGetValue(name, out bool exists)) return exists;
+            exists = Resources.Load<Sprite>("Sprites/" + name) != null;
+            _spriteExistsCache[name] = exists;
+            return exists;
+        }
+
         // ================================================================
         // HD-2D 深度プリミティブ (2026-07-06 追加)
         // 仕様: unity/verify/UI_HD2D_REDESIGN_SPEC.md セクション A。

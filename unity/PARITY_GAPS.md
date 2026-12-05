@@ -19,6 +19,7 @@
 | SFX 音量キー | Unity は `seVolume` のみ | Swift の `sfxVolume`/`seVolume` 二重経路負債を統一（unity-migration-plan.md） |
 | ATT/consent の非パーソナライズ化方式 | Unity は `npa=1`（AdRequest Extras）方式 | Swift は ATT 完了後に `MobileAds.shared.start()` を呼ぶ「ad load 遅延」方式。Unity は `App.cs` の呼び出し順序が `Initialize()`→`RequestTrackingAuthorization()` 固定のため、ATT 完了前は全 `AdRequest` に `npa=1` を付与し、ATT `Authorized` 完了時のみ personalized 許可へ切替（`AdMobService.cs` ヘッダ／`BuildAdRequest()`）。「init=denied → ATT 後切替」の原則自体は両実装で担保 |
 | デイリー CharacterLock の一時解放 | Unity はデイリー中だけ指定キャラを**所有不問**で使える | Swift(旧配信)は所有ゲートのままで、キャラ指定条件が課金キャラ(魔法使い/エルフ/ナイト)に当たる日(約5日中3日)を無課金だとクリア不能だった。Unity は `GameController.StartNewRun` で CharacterLock 条件のキャラに `runCharacter` を上書きして**そのランのみ一時付与**(永続解放なし)し公平化(2026-07-16 オーナー指摘で修正)。**デイリーシード(生成 `DailyChallengeGenerator`)は不変** = チャレンジ内容・過去シェア記録・iOS との seed 一致に影響なし。Swift 版は差し替え引退のため未修正 |
+| 盤面の顔の表情と霧 | Unity は鬼が霧で見えないとき、焦る/にらむ顔にしない | `GameScreen.RenderBoard` が `IsCellVisible(EnemyPosition)` を条件に足している。今の霧は隣のマスが必ず見えるので実際の差は無い (見える範囲を変えたときに表情で鬼の位置が漏れないための保険)。顔アイコンの移植 2026-12-06 |
 
 ## B. 未移植・未実装（要対応。勝手に「完了」扱いしない）
 
@@ -31,6 +32,7 @@
 | B-5 | Dynamic Type / フォントスケール | Unity ゼロ | iOS も本編は固定 pt（チュートリアルのみセマンティック）なので優先度低 |
 | B-6 | 色覚多様性配慮（斜線+アイコン） | Unity ゼロ | iOS も実質オンボーディング Step2 限定。両版とも本編の危険表示は色依存 — 対応するなら両版同時に |
 | B-8 | **Game Center** | 未実装（意図的・将来やりたい） | Unity は世界ランキングを **Firebase Firestore REST** で実装、**Game Center は未使用**（`GameController.cs:1032`/`RankingStore.cs`/`RankingScreen.cs` は TODO コメントのみ）。Swift 版のリーダーボード `highestfloor` は Unity 未結線。**2026-07-19 App Store 提出は ASC で Game Center オフ**（build22 に game-center entitlement 無し・オーナー決定）。将来実装は entitlement 付与(PostProcess)+GameKit スコア送信の TODO 結線。詳細: memory `gamecenter-deferred` |
+| B-9 | リザルトの「負けた瞬間の盤面」(`DefeatBoardView`) | 未移植 | Swift ブランチ `claude/sharp-sagan-ynlb48` の 998fd33 で追加され、0e00211 で顔アイコン (負けたキャラは目がぐるぐる、鬼はパクッ/得意顔) を出すようになった。Unity の ResultScreen には盤面自体が無いので、顔アイコンの移植 (2026-12-06) では盤面・敗北表示・チュートリアルの 3 か所だけ対応した。同ブランチの鬼の予告 (3b40404)・英語対応 (0ce1830) なども未移植 |
 
 ※ B-7（iOS: `tutorial_complete` のファサード迂回）は 2026-07-15 解消: GA4 コンバージョン発火を v1.1 オンボーディング初回完了時（OnboardingTutorialView）へ移設し、「遊び方」再視聴経路からは削除。A 表の `tutorial_complete` 行も参照。
 
