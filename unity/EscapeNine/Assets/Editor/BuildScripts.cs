@@ -180,6 +180,9 @@ namespace EscapeNine.EditorTools
                 UrpBootstrap.EnsureConfigured();
                 ApplyIosPlayerSettings();
                 PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK; // ← 実機用との唯一の差
+                // Apple シリコンの Mac のシミュレータは arm64。既定の x86_64 のままだと Xcode 27 が
+                // どのシミュレータも「対応外」として弾く (2026-12-06 に実際に踏んだ)。
+                PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
 
                 if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
                 {
