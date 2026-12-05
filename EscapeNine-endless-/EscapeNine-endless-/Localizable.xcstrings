@@ -341,6 +341,70 @@
         }
       }
     },
+    "、次は上に動く" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", moving up next"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、次は上に動く"
+          }
+        }
+      }
+    },
+    "、次は下に動く" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", moving down next"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、次は下に動く"
+          }
+        }
+      }
+    },
+    "、次は右に動く" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", moving right next"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、次は右に動く"
+          }
+        }
+      }
+    },
+    "、次は左に動く" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", moving left next"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、次は左に動く"
+          }
+        }
+      }
+    },
     "、消失したマス" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -74,6 +74,8 @@ enum Constants {
     // 顔アイコンの表情
     /// 鬼が空振りして転ぶ顔を出しておく秒数
     static let enemyWhiffDisplaySeconds = 0.6
+    /// 鬼の予告（目線で次に動く向きを見せる）。運の事故を無くし、負けを読み違いにする。
+    static let enemyTelegraphEnabled = true
     /// 捕まったとき、パクッの顔から得意顔に変わるまでの秒数
     static let catchSmugDelaySeconds = 0.7
 

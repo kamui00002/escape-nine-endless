@@ -330,7 +330,8 @@ struct GameView: View {
             enemySprite: CharacterFace.imageName(
                 for: Floor.getEnemySprite(for: viewModel.currentFloor),
                 expression: viewModel.enemyExpression
-            )
+            ),
+            enemyGaze: viewModel.enemyGaze
         )
     }
 

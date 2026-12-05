@@ -25,6 +25,8 @@ struct GridCellView: View {
     var hintTrigger: Int = 0
     /// 動けないマスを押したことを盤面へ伝える
     var onInvalidTap: () -> Void = {}
+    /// 鬼の目線（次のターンに動く向き）。鬼のマスにだけ渡す。
+    var enemyGaze: GazeDirection? = nil
 
     @State private var isPressed = false
     @State private var availablePulse = false
@@ -263,6 +265,7 @@ struct GridCellView: View {
                             .shadow(color: Color(hex: GameColors.enemy).opacity(0.55), radius: 3, x: 0, y: 2)
                             // 敵は少し速めのパルス (プレイヤー 1.4s に対し 1.0s)
                             .pulse(minScale: 1.0, maxScale: 1.05, duration: 1.0)
+                            .overlay { enemyGazeMarker }
                     } else {
                         // フォールバック: 元のCircle表示
                         Circle()
@@ -309,6 +312,30 @@ struct GridCellView: View {
         }
     }
 
+    // MARK: - 鬼の目線
+
+    /// 鬼が次に動く向きを指す三角。マスの縁に置き、少し脈打たせる。
+    @ViewBuilder
+    private var enemyGazeMarker: some View {
+        if let gaze = enemyGaze {
+            let size = ResponsiveLayout.enemyGazeMarkerSize(cellSize: cellSize)
+            let distance = ResponsiveLayout.enemyGazeMarkerOffset(cellSize: cellSize)
+            let radians = gaze.degrees * .pi / 180
+            Image(systemName: "arrowtriangle.up.fill")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .foregroundStyle(Color(hex: GameColors.warning))
+                .shadow(color: .black.opacity(0.6), radius: 1.5)
+                .rotationEffect(.degrees(gaze.degrees))
+                .offset(x: distance * sin(radians), y: -distance * cos(radians))
+                .pulse(minScale: 0.9, maxScale: 1.1, duration: 0.6)
+                .animation(.easeOut(duration: 0.15), value: gaze)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
     // MARK: - Accessibility Helpers
     private var accessibilityLabel: String {
         var label = String(localized: "マス\(position)")
@@ -318,6 +345,9 @@ struct GridCellView: View {
         }
         if isEnemy {
             label += String(localized: "、敵の位置")
+            if let gaze = enemyGaze {
+                label += gaze.spokenText
+            }
         }
         if isDisappeared {
             label += String(localized: "、消失したマス")

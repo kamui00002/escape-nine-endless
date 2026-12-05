@@ -81,6 +81,16 @@ struct ResponsiveLayout {
     }
 
     // ビートインジケーターサイズ（外枠リング）
+    /// 鬼の目線（次に動く向き）の三角の一辺。マスの大きさに比例。
+    static func enemyGazeMarkerSize(cellSize: CGFloat) -> CGFloat {
+        cellSize * 0.2
+    }
+
+    /// 鬼の目線の三角を、マスの中心からどれだけ離して置くか
+    static func enemyGazeMarkerOffset(cellSize: CGFloat) -> CGFloat {
+        cellSize * 0.4
+    }
+
     /// 捕まった表示に出す鬼の顔の一辺
     static func gameOverFaceSize(for geometry: GeometryProxy) -> CGFloat {
         min(geometry.size.width, geometry.size.height) * 0.55

@@ -19,6 +19,8 @@ struct GridBoardView: View {
     let disabled: Bool
     let playerSprite: String?
     let enemySprite: String?
+    /// 鬼の目線（次のターンに動く向き）
+    var enemyGaze: GazeDirection? = nil
 
     /// 動けないマスが押された回数。動けるマスを光らせる合図に使う。
     @State private var invalidTapCount = 0
@@ -55,7 +57,8 @@ struct GridBoardView: View {
                                 playerSprite: playerSprite,
                                 enemySprite: enemySprite,
                                 hintTrigger: invalidTapCount,
-                                onInvalidTap: { invalidTapCount += 1 }
+                                onInvalidTap: { invalidTapCount += 1 },
+                                enemyGaze: enemyPosition == position ? enemyGaze : nil
                             )
                         }
                     }

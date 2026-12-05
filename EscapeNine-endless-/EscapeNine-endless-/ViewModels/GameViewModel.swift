@@ -14,19 +14,21 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.esca
 @MainActor
 class GameViewModel: ObservableObject {
     // MARK: - Published Properties
-    @Published var currentFloor: Int = 1
+    @Published var currentFloor: Int = 1 { didSet { refreshEnemyPlan() } }
     @Published var turnCount: Int = 0
-    @Published var playerPosition: Int = 1
-    @Published var enemyPosition: Int = 9
+    @Published var playerPosition: Int = 1 { didSet { refreshEnemyPlan() } }
+    @Published var enemyPosition: Int = 9 { didSet { refreshEnemyPlan() } }
     @Published var gameStatus: GameStatus = .idle
     @Published var skillUsageCount: Int = 0
     @Published var pendingPlayerMove: Int? = nil // 次のターンで移動する位置
     @Published var hasMovedThisTurn: Bool = false // このターンで移動先を選択したか
     @Published var specialRule: SpecialRule = .none // 現在の特殊ルール
-    @Published var disappearedCells: Set<Int> = [] // 消失したマス
+    @Published var disappearedCells: Set<Int> = [] { didSet { refreshEnemyPlan() } } // 消失したマス
     @Published var showFloorClear: Bool = false // 階層クリア表示
     @Published var isInvisible: Bool = false // 透明化状態
-    @Published var enemyStoppedTurns: Int = 0 // 敵が停止している残りターン数
+    @Published var enemyStoppedTurns: Int = 0 { didSet { refreshEnemyPlan() } } // 敵が停止している残りターン数
+    /// 鬼が次のターンに動くマス（予告）。盤面の状態が変わるたびに決め直し、ターンの締めでそのとおりに動く。
+    @Published private(set) var plannedEnemyMove: Int?
     @Published var isSkillActive: Bool = false // スキルがアクティブか（ダッシュ、斜め移動用）
     @Published var showSkillReset: Bool = false // スキルリセット通知
 
@@ -86,7 +88,7 @@ class GameViewModel: ObservableObject {
     var dailyChallengeConditions: [ChallengeCondition] = []
 
     // MARK: - Game Settings
-    private var selectedAILevel: AILevel = .easy // プレイヤーが選択したAI難易度（全階層で固定、初心者向けにEasyをデフォルト）
+    private var selectedAILevel: AILevel = .easy { didSet { refreshEnemyPlan() } } // プレイヤーが選択したAI難易度（全階層で固定、初心者向けにEasyをデフォルト）
 
     // MARK: - Dependencies
     private let audioManager = AudioManager.shared
@@ -272,13 +274,9 @@ class GameViewModel: ObservableObject {
             enemyStoppedTurns -= 1
         } else {
             // 階層に応じたAI難易度を使用
-            let effectiveAI = Floor.getEffectiveAILevel(for: currentFloor, playerSelection: selectedAILevel)
-            nextEnemyPosition = aiEngine.calculateNextMove(
-                from: enemyPosition,
-                target: playerPosition,
-                level: effectiveAI,
-                blocked: disappearedCells
-            )
+            // 予告したとおりに動く（ここで新しく乱数を引かない）
+            refreshEnemyPlan()
+            nextEnemyPosition = plannedEnemyMove ?? enemyPosition
         }
 
         // 両方の位置を同時に更新
@@ -397,6 +395,52 @@ class GameViewModel: ObservableObject {
                 self.nextFloor()
             }
         }
+    }
+
+    // MARK: - 鬼の予告
+
+    /// 予告を決めたときの盤面。これが変わらない限り予告は決め直さない（乱数を引き直さない）。
+    private struct EnemyPlanKey: Equatable {
+        let enemy: Int
+        let player: Int
+        let blocked: Set<Int>
+        let stopped: Bool
+        let level: AILevel
+    }
+    private var enemyPlanKey: EnemyPlanKey?
+
+    /// 鬼の次の一手を、盤面が変わったときだけ決め直す。
+    private func refreshEnemyPlan() {
+        let level = Floor.getEffectiveAILevel(for: currentFloor, playerSelection: selectedAILevel)
+        let key = EnemyPlanKey(
+            enemy: enemyPosition,
+            player: playerPosition,
+            blocked: disappearedCells,
+            stopped: enemyStoppedTurns > 0,
+            level: level
+        )
+        guard key != enemyPlanKey else { return }
+        enemyPlanKey = key
+        if key.stopped {
+            plannedEnemyMove = enemyPosition
+        } else {
+            plannedEnemyMove = aiEngine.calculateNextMove(
+                from: enemyPosition,
+                target: playerPosition,
+                level: level,
+                blocked: disappearedCells
+            )
+        }
+    }
+
+    /// 鬼の目線（次に動く向き）。動かないときや霧で鬼が見えないときは nil。
+    var enemyGaze: GazeDirection? {
+        guard Constants.enemyTelegraphEnabled,
+              gameStatus == .playing,
+              !showGameOverOverlay,
+              isCellVisible(enemyPosition),
+              let target = plannedEnemyMove else { return nil }
+        return GazeDirection(from: enemyPosition, to: target)
     }
 
     // MARK: - 顔アイコンの表情
