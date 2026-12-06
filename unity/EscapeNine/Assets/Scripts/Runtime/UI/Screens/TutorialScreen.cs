@@ -15,7 +15,7 @@
 //   静的な半透明オーバーレイに簡略化 (脈動・グローは Phase 4/juice 送り)。
 //
 // 最終ページは Swift TutorialStep4Game のミニプレイアブル移植:
-//   タップで隣接 8 方向へ移動 / 敵は TutorialConstants.Step4EnemyScript の固定スクリプト /
+//   タップで上下左右 4 方向へ移動 / 敵は TutorialConstants.Step4EnemyScript の固定スクリプト /
 //   TutorialConstants.TutorialClearTurns ターン耐えると「はじめる」が活性化する。
 //
 // レイアウトは全て UIFactory.Place の親比率 0..1 (固定 px 禁止)。
@@ -168,14 +168,15 @@ namespace EscapeNine.Runtime.UI
 
             _pages = new PageDef[]
             {
-                // 1. 移動 — Swift: OnboardingTutorialView Step 1 (title/subtitle 一字一句移植)
+                // 1. 移動 — Swift: OnboardingTutorialView Step 1 (title/subtitle 一字一句移植。
+                //    2026-12-06 Swift の「上下左右」の文と 4 マスの光り方にそろえた。本番も 4 方向しか動けないため)
                 new PageDef
                 {
                     Title = "動きを覚える",
-                    Subtitle = "タップで周囲 8 マスのどこへでも移動できる",
+                    Subtitle = "光っている上下左右のマスをタップして移動する",
                     Caption = "光るマス = 移動できるマス",
                     PlayerPos = 5,
-                    Highlighted = Adjacent8(5),
+                    Highlighted = Adjacent4(5),
                 },
                 // 2. ビート — Swift 正本に該当ページなし (ターン制カウントダウンは game-spec.md 準拠の新規文言)
                 new PageDef
@@ -184,7 +185,7 @@ namespace EscapeNine.Runtime.UI
                     Subtitle = "カウントダウンに合わせて移動先をタップ。間に合わないと時間切れでゲームオーバー",
                     Caption = countdownText + " → 移動!",
                     PlayerPos = 5,
-                    Highlighted = Adjacent8(5),
+                    Highlighted = Adjacent4(5),
                 },
                 // 3. 鬼 — Swift: OnboardingTutorialView Step 2 (title/subtitle 一字一句移植)
                 new PageDef
@@ -194,7 +195,7 @@ namespace EscapeNine.Runtime.UI
                     Caption = "赤いマス = 鬼の危険圏",
                     PlayerPos = 1,
                     EnemyPos = 9,
-                    Danger = Adjacent8(9),
+                    Danger = Adjacent4(9),
                 },
                 // 4. スキル — Swift 正本に該当ページなし (Skill.cs の名前・説明文から生成)
                 new PageDef
@@ -544,7 +545,7 @@ namespace EscapeNine.Runtime.UI
 
         /// <summary>
         /// タップ可能判定 (Swift: isTappable)。
-        /// プレイヤー隣接 8 マスのうち、敵の現在位置と「次ターン位置」を除外する二重衝突ガード。
+        /// プレイヤーの上下左右 4 マスのうち、敵の現在位置と「次ターン位置」を除外する二重衝突ガード。
         /// 敵スクリプトとの組み合わせで算数的に衝突不可 = チュートリアルで絶対に負けない設計。
         /// </summary>
         private bool IsTappable(int position)
@@ -553,7 +554,7 @@ namespace EscapeNine.Runtime.UI
             if (position == _playerPos) return false;
             if (position == _enemyPos) return false;
             if (position == ScriptedEnemyPosition(_turnsCompleted + 1)) return false;
-            return Adjacent8(_playerPos).Contains(position);
+            return Adjacent4(_playerPos).Contains(position);
         }
 
         /// <summary>1-indexed ターン後の敵位置 (Swift: scriptedEnemyPosition。範囲外は現在位置維持)。</summary>
@@ -643,27 +644,20 @@ namespace EscapeNine.Runtime.UI
         }
 
         // MARK: - 盤面ジオメトリ (Swift: private enum TutorialBoardGeometry の移植)
-        // GameEngine.GetAvailableMoves は上下左右 4 方向のみのため、チュートリアルの
-        // 「周囲 8 マス」表現には使えない。Swift 正本どおり View 専用ヘルパーとして持つ。
+        // Swift 正本 (TutorialBoardGeometry.adjacent4) と同じく、本番のルール (GameEngine.GetAvailableMoves) に
+        // 合わせて上下左右 4 方向だけを光らせる・動かせる。旧版は 8 方向で、本番と食い違っていた (2026-12-06 修正)。
 
-        /// <summary>8 方向隣接マス (要件定義書「縦横斜め 8 方向」)。盤面外は除外。</summary>
-        private static HashSet<int> Adjacent8(int position)
+        /// <summary>上下左右 4 方向の隣接マス。盤面外は除外。</summary>
+        private static HashSet<int> Adjacent4(int position)
         {
             var result = new HashSet<int>();
             if (position < 1 || position > GameConfig.GridSize) return result;
             int row = (position - 1) / GameConfig.GridColumns;
             int col = (position - 1) % GameConfig.GridColumns;
-            for (int dr = -1; dr <= 1; dr++)
-            {
-                for (int dc = -1; dc <= 1; dc++)
-                {
-                    if (dr == 0 && dc == 0) continue;
-                    int nr = row + dr;
-                    int nc = col + dc;
-                    if (nr < 0 || nr >= GameConfig.GridRows || nc < 0 || nc >= GameConfig.GridColumns) continue;
-                    result.Add(nr * GameConfig.GridColumns + nc + 1);
-                }
-            }
+            if (row > 0) result.Add((row - 1) * GameConfig.GridColumns + col + 1);
+            if (row < GameConfig.GridRows - 1) result.Add((row + 1) * GameConfig.GridColumns + col + 1);
+            if (col > 0) result.Add(row * GameConfig.GridColumns + (col - 1) + 1);
+            if (col < GameConfig.GridColumns - 1) result.Add(row * GameConfig.GridColumns + (col + 1) + 1);
             return result;
         }
     }
