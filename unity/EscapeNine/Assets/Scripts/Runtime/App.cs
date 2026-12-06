@@ -108,7 +108,14 @@ namespace EscapeNine.Runtime
             // AdRemoved (StoreKit/IAP 購入導線が更新する既存フラグ) をそのまま参照させる。
             // 呼び出し順序 Initialize() → RequestTrackingAuthorization() は固定
             // (init=denied → ATT 完了後に npa 切替。AdMobService クラスヘッダ参照)。
+#if UNITY_IOS || UNITY_ANDROID
             Ads = new AdMobService(Player);
+#else
+            // Mac 版などデスクトップ向けビルドでは GMA のネイティブ部品が無く、MobileAds.Initialize が
+            // ArgumentNullException (GetClientFactory) で落ちて画面が出なくなる (2026-12-06 Player.log で確認)。
+            // 広告はスマホ専用なので、デスクトップでは何もしない StubAdService に差し替える (画面確認用ビルドのため)。
+            Ads = new StubAdService(Player);
+#endif
             Ads.Initialize();
             // ATT はアプリ起動につき 1 回 (Awake は App シングルトン確立時にしか通らないため自然に once-only)。
             Ads.RequestTrackingAuthorization();

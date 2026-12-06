@@ -96,7 +96,9 @@ namespace EscapeNine.EditorTools
                     scenes = new[] { ScenePath },
                     locationPathName = outputPath,
                     target = BuildTarget.StandaloneOSX,
-                    options = BuildOptions.None,
+                    // Mac 版は配布しない画面確認専用。Development にして debugStartFloor などの
+                    // デバッグ設定 (#if DEVELOPMENT_BUILD) を効かせ、26 階より先も確かめられるようにする。
+                    options = BuildOptions.Development,
                 };
 
                 BuildReport report = BuildPipeline.BuildPlayer(options);
