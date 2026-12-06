@@ -48,6 +48,10 @@ namespace EscapeNine.Core
         public int EnemyPosition { get; set; } = 9;
         public GameStatus Status { get; set; } = GameStatus.Idle;
         public int SkillUsageCount { get; set; }
+        /// <summary>このランで 1 回でもキャラのスキルを使ったか。SkillUsageCount と違い 10 階ごとの回復で消えない
+        /// (実績「素手の達人」用)。Swift: GameViewModel.skillUsedThisRun (sharp-sagan 97b9aa4)。
+        /// 影の軽業で残数を温存した斜め移動も「使った」に数える。レリックのチャージ (心話の絆の疑似拘束・不死鳥・盾) は数えない。</summary>
+        public bool SkillUsedThisRun { get; private set; }
         public int? PendingPlayerMove { get; set; }
         public HashSet<int> DisappearedCells { get; private set; } = new HashSet<int>();
         public bool IsSkillActive { get; set; }
@@ -171,6 +175,7 @@ namespace EscapeNine.Core
             TurnCount = 0;
             Status = GameStatus.Playing;
             SkillUsageCount = 0;
+            SkillUsedThisRun = false;
             PendingPlayerMove = null;
             IsSkillActive = false;
             EnemyStoppedTurns = 0;
@@ -326,6 +331,7 @@ namespace EscapeNine.Core
                     && Relics.ThiefDiagonalSkillSaveChance > 0
                     && _rng.NextDouble() < Relics.ThiefDiagonalSkillSaveChance;
                 if (!skillSaved) SkillUsageCount++;
+                SkillUsedThisRun = true; // 温存しても、スキルで動いたことに変わりはない
             }
             IsSkillActive = false;
 
@@ -390,11 +396,13 @@ namespace EscapeNine.Core
                 if (Skill.Type == SkillType.Invisible && RemainingSkillUses > 0)
                 {
                     SkillUsageCount++; // 透明化: 衝突時に自動消費 (コンボ維持)
+                    SkillUsedThisRun = true;
                 }
                 else if (Skill.Type == SkillType.Shield && ShieldActive)
                 {
                     ShieldActive = false; // 盾ガード: 1回無効化
                     SkillUsageCount++;
+                    SkillUsedThisRun = true;
                     ComboCount = 0;
                 }
                 else if (Relics.ReviveCharges > 0)
@@ -686,6 +694,7 @@ namespace EscapeNine.Core
                 if (RemainingSkillUses <= 0) return;
                 EnemyStoppedTurns = GameConfig.BindDurationTurns;
                 SkillUsageCount++;
+                SkillUsedThisRun = true;
                 return;
             }
 

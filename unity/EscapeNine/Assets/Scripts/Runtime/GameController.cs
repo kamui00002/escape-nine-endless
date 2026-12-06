@@ -1107,6 +1107,7 @@ namespace EscapeNine.Runtime
             // デイリーチャレンジ完了記録 (勝利時のみ)。Swift: endGame(result:) の
             // `if result == .win && dailyChallengeMode { DailyChallengeService.shared.markCompleted(...) }`
             // 残光 (メタ進行通貨) の算出にも使うため、フラグリセット前に判定結果を控えておく。
+            bool wasDaily = Session.DailyChallengeMode; // 実績の判定 (5) で使う。勝利時は下で false に戻るので先に控える
             bool dailyChallengeCompletedThisRun = won && Session.DailyChallengeMode;
             if (dailyChallengeCompletedThisRun)
             {
@@ -1130,16 +1131,17 @@ namespace EscapeNine.Runtime
                 _player.AddMetaCurrency(glowEarned);
             }
 
-            // 5) 実績チェック（勝利・敗北の両方）。Swift: GameViewModel.swift の AchievementManager.checkAchievements。
-            //    旧実装は勝利時のみチェックしていたため、階層到達実績 (Floor10/25/50/75/100) が「死んだら
-            //    付かない」= 100階クリアしない限りほぼ永久に取れないバグだった (配信中iOS版にも存在)。
-            //    CheckAchievements は gameWon で「階層到達(勝敗問わず) / 勝利限定」を分岐済みなので、
-            //    敗北時も死亡階層に応じて到達実績が解除される。新規解除は LastUnlockedAchievements に控え、
-            //    ResultScreen がポップアップ演出を出す (Phase 2.5)。
+            // 5) 実績チェック（勝利・敗北の両方）。Swift: GameViewModel.swift の AchievementManager.checkAchievements
+            //    (sharp-sagan 97b9aa4)。負けたときも、その階までにクリアした分で判定する。
+            //    デイリーは途中階スタート (5〜40 階) があり「階層30をクリアした」などが成り立たないので判定しない
+            //    (Swift の `!wasDaily` と同じ)。LastUnlockedAchievements はラン開始時に空にしてあるので、
+            //    デイリーのリザルトに前のランのポップアップは出ない。
+            //    スキルは 10 階ごとに回数が戻るので SkillUsageCount でなくラン通しの SkillUsedThisRun を渡す。
+            //    新規解除は LastUnlockedAchievements に控え、ResultScreen がポップアップ演出を出す (Phase 2.5)。
+            if (!wasDaily)
             {
-                bool skillUsed = Session.SkillUsageCount > 0;
                 double currentBPM = Floor.CalculateBPM(Session.CurrentFloor);
-                var unlocked = AchievementChecker.CheckAchievements(Session.CurrentFloor, skillUsed, currentBPM, gameWon: won);
+                var unlocked = AchievementChecker.CheckAchievements(Session.CurrentFloor, Session.SkillUsedThisRun, currentBPM, gameWon: won);
                 PersistUnlockedAchievements(unlocked);
             }
 

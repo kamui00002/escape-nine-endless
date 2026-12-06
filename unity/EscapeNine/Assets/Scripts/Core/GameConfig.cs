@@ -56,6 +56,12 @@ namespace EscapeNine.Core
         // Skill Settings
         public const int SkillResetInterval = 10; // 10階層ごとにスキルリセット
 
+        // 実績の条件。Swift: Constants.achievementSpeedBPM / achievementNoSkillFloor / achievementSurvivorFloor
+        // (sharp-sagan 97b9aa4。BPM100 は 36 階、BPM180 だと 89 階で、180 では成立しにくいため Swift で下げた値)
+        public const double AchievementSpeedBPM = 100.0;
+        public const int AchievementNoSkillFloor = 10;
+        public const int AchievementSurvivorFloor = 30;
+
         // Skill Usage per Character
         public const int HeroSkillMaxUsage = 3;
         public const int ThiefSkillMaxUsage = 5;

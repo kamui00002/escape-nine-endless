@@ -41,17 +41,16 @@ namespace EscapeNine.Core
 
         public static string Description(this Achievement a) => a switch
         {
-            // 付くのは 100 階をすべてクリアしたときだけなので、Swift の「初めて階層をクリアした」でなく実態どおりの文にする
-            // (2026-12-06 持ち主の判断。unity/PARITY_GAPS.md A)
-            Achievement.FirstWin => Loc.T("初めてゲームをクリアした"),
+            // Swift: sharp-sagan 97b9aa4 / 0ce1830。1 階をクリアした時点で付く (負けても付く)
+            Achievement.FirstWin => Loc.T("初めて階層をクリアした"),
             Achievement.Floor10 => Loc.T("階層10に到達した"),
             Achievement.Floor25 => Loc.T("階層25に到達した"),
             Achievement.Floor50 => Loc.T("階層50に到達した"),
             Achievement.Floor75 => Loc.T("階層75に到達した"),
             Achievement.Floor100 => Loc.T("階層100に到達した"),
-            Achievement.NoSkillWin => Loc.F("スキルを使わずに階層%lldをクリアした", 10),
-            Achievement.SpeedRunner => Loc.F("BPM%lld以上の階層に到達した", 180),
-            Achievement.Survivor => Loc.F("階層%lldをクリアした", 30),
+            Achievement.NoSkillWin => Loc.F("スキルを使わずに階層%lldをクリアした", GameConfig.AchievementNoSkillFloor),
+            Achievement.SpeedRunner => Loc.F("BPM%lld以上の階層に到達した", (int)GameConfig.AchievementSpeedBPM),
+            Achievement.Survivor => Loc.F("階層%lldをクリアした", GameConfig.AchievementSurvivorFloor),
             _ => ""
         };
     }
@@ -60,28 +59,37 @@ namespace EscapeNine.Core
     {
         /// <summary>
         /// 与えられた結果で解除条件を満たす実績集合を返す。Swift: AchievementManager.checkAchievements(...)
+        /// (sharp-sagan 97b9aa4: 負けたときも判定し、説明文どおりの条件にした版)。
         /// 「初回のみ解除」「効果音」「永続化」は含まない (Runtime 層の責務)。
+        /// 呼び出し側 (GameController.EndGame) は勝利/敗北の両方で呼び、デイリーチャレンジでは呼ばない
+        /// (途中階スタートで「クリアした」が付いてしまうため。Swift も同じ)。
         /// </summary>
+        /// <param name="floor">終了時に挑戦していた階 (勝利時は Unity では 101、Swift 97b9aa4 では 100)。</param>
+        /// <param name="skillUsed">このランで 1 回でもスキルを使ったか (GameSession.SkillUsedThisRun)。</param>
         public static HashSet<Achievement> CheckAchievements(int floor, bool skillUsed, double currentBPM, bool gameWon)
         {
             var result = new HashSet<Achievement>();
 
-            // 階層到達 (勝敗問わず) — 敗北時もその到達階層に応じて解除される。
-            // 呼び出し側 (GameController.EndGame) は勝利/敗北の両方でこのメソッドを呼ぶこと。
+            // N 階を「クリアした」= その先の階に進んだ、または最終階で勝利した。
+            // floor は負けた階 (まだクリアしていない) なので、floor >= N では N 階で負けても付いてしまう。
+            bool Cleared(int target) => floor > target || (gameWon && floor >= target);
+
+            // 階層到達 (勝敗問わず)
+            if (Cleared(1)) result.Add(Achievement.FirstWin);
             if (floor >= 10) result.Add(Achievement.Floor10);
             if (floor >= 25) result.Add(Achievement.Floor25);
             if (floor >= 50) result.Add(Achievement.Floor50);
             if (floor >= 75) result.Add(Achievement.Floor75);
             if (floor >= 100) result.Add(Achievement.Floor100);
 
-            if (!gameWon) return result;
+            // スキル未使用 (ラン全体で 1 回も使っていないこと)
+            if (Cleared(GameConfig.AchievementNoSkillFloor) && !skillUsed) result.Add(Achievement.NoSkillWin);
 
-            // 以下は勝利 (ゲームクリア) 時のみ。FirstWin は「初めてゲームをクリアした」実績のため、
-            // floor>=1 で常時ではなく勝利ゲートの内側に置く (敗北時に誤って解除されないように)。
-            result.Add(Achievement.FirstWin);
-            if (floor >= 10 && !skillUsed) result.Add(Achievement.NoSkillWin);
-            if (floor >= 20 && currentBPM >= 180) result.Add(Achievement.SpeedRunner);
-            if (floor >= 30) result.Add(Achievement.Survivor);
+            // 高速 BPM
+            if (currentBPM >= GameConfig.AchievementSpeedBPM) result.Add(Achievement.SpeedRunner);
+
+            // 生存者
+            if (Cleared(GameConfig.AchievementSurvivorFloor)) result.Add(Achievement.Survivor);
 
             return result;
         }

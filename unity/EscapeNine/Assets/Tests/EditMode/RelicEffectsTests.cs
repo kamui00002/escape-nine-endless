@@ -235,6 +235,7 @@ namespace EscapeNine.Tests.EditMode
 
             s.ResolveTurn();
             Assert.AreEqual(0, s.SkillUsageCount, "#1 影の軽業: ロールが確率未満ならスキル残数を消費しない");
+            Assert.IsTrue(s.SkillUsedThisRun, "残数を温存しても、斜め移動のスキルを使ったことに変わりはない (実績「素手の達人」)");
         }
 
         [Test]
@@ -322,6 +323,7 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(GameConfig.BindDurationTurns, s.EnemyStoppedTurns, "#17 心話の絆で疑似拘束できる");
             Assert.AreEqual(1, s.Relics.PseudoBindCharges);
             Assert.AreEqual(0, s.SkillUsageCount, "キャラのスキル残数は消費しない");
+            Assert.IsFalse(s.SkillUsedThisRun, "レリックのチャージはキャラのスキルとして数えない (実績「素手の達人」)");
 
             s.EnemyStoppedTurns = 0;
             s.BindEnemy();

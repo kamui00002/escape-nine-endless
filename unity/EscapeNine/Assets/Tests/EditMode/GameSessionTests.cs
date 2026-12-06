@@ -138,6 +138,74 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(0, s.SkillUsageCount); // 11 % 10 == 1 でリセット
         }
 
+        // MARK: - SkillUsedThisRun (実績「素手の達人」用。Swift: skillUsedThisRun、sharp-sagan 97b9aa4)
+
+        [Test]
+        public void SkillUsedThisRun_SurvivesTenFloorSkillReset()
+        {
+            // 5 階で盾を使う → 11 階に入ると回数は 0 に戻るが、「使った」は残る
+            var s = NewSession(CharacterType.Knight);
+            s.StartGame(5, 4, 6);
+            s.ShieldActive = true;
+            s.PendingPlayerMove = 5; // 鬼も 5 へ → 盾で吸収
+            Assert.AreEqual(TurnResult.Continued, s.ResolveTurn());
+            Assert.IsTrue(s.SkillUsedThisRun);
+
+            s.CurrentFloor = 10;
+            s.NextFloor();
+            Assert.AreEqual(11, s.CurrentFloor);
+            Assert.AreEqual(0, s.SkillUsageCount, "前提: 11 階で回数は戻る");
+            Assert.IsTrue(s.SkillUsedThisRun, "回数が戻っても、このランで使ったことは消えない");
+
+            // 11 階で負けたときの判定: 1〜10 階でスキルを使ったので素手の達人は付かない
+            var r = AchievementChecker.CheckAchievements(s.CurrentFloor, s.SkillUsedThisRun, Floor.CalculateBPM(s.CurrentFloor), gameWon: false);
+            Assert.IsFalse(r.Contains(Achievement.NoSkillWin));
+        }
+
+        [Test]
+        public void SkillUsedThisRun_FalseWhenNoSkillUsed_AndResetByStartGame()
+        {
+            var s = NewSession(CharacterType.Knight);
+            s.StartGame(1, 1, 9);
+            Assert.IsFalse(s.SkillUsedThisRun);
+
+            s.StartGame(1, 4, 6);
+            s.ShieldActive = true;
+            s.PendingPlayerMove = 5;
+            s.ResolveTurn();
+            Assert.IsTrue(s.SkillUsedThisRun);
+
+            s.StartGame(1, 1, 9);
+            Assert.IsFalse(s.SkillUsedThisRun, "新しいランでは戻る");
+        }
+
+        [Test]
+        public void SkillUsedThisRun_SetByInvisibleAndBind()
+        {
+            var wizard = NewSession(CharacterType.Wizard);
+            wizard.StartGame(1, 4, 6);
+            wizard.PendingPlayerMove = 5;
+            wizard.ResolveTurn(); // 透明化で吸収
+            Assert.IsTrue(wizard.SkillUsedThisRun);
+
+            var elf = NewSession(CharacterType.Elf);
+            elf.StartGame(1, 1, 9);
+            elf.BindEnemy();
+            Assert.IsTrue(elf.SkillUsedThisRun);
+        }
+
+        [Test]
+        public void SkillUsedThisRun_NotSetByDailyNoSkillCondition()
+        {
+            // デイリーの「スキル禁止」は回数を使い切りにするだけで、使ったことにはしない
+            var s = NewSession();
+            s.StartGame(1, 1, 9);
+            s.DailyChallengeConditions = new List<ChallengeCondition> { ChallengeCondition.NoSkillAllowed() };
+            s.ApplyDailyChallengeConditions();
+            Assert.AreEqual(s.Skill.MaxUsage, s.SkillUsageCount);
+            Assert.IsFalse(s.SkillUsedThisRun);
+        }
+
         [Test]
         public void NextFloor_DoesNotResetSkillMidCycle()
         {
