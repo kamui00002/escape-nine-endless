@@ -34,26 +34,27 @@ namespace EscapeNine.Runtime.IAP
         /// 既存 API (AddPurchasedProduct) 経由でキャラ解放/広告削除を反映することで、
         /// Swift 版の StoreKit Configuration File によるローカルテストと同等の開発体験を提供する。
         /// </summary>
-        public void Purchase(string productId, Action<bool> onComplete)
+        public void Purchase(string productId, Action<PurchaseOutcome> onComplete)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             _player?.AddPurchasedProduct(productId); // キャラ解放/広告削除は内部で反映 (SSOT)
             Debug.Log($"[StubIapService] (デバッグ) 擬似購入成功: {productId}");
-            onComplete?.Invoke(true);
+            onComplete?.Invoke(PurchaseOutcome.Succeeded);
 #else
             Debug.Log($"[StubIapService] 購入失敗 (本物ストア未接続・本物SDK未導入): {productId}");
-            onComplete?.Invoke(false);
+            onComplete?.Invoke(PurchaseOutcome.Failed);
 #endif
         }
 
         /// <summary>
         /// 復元スタブ。ローカル PlayerPrefs (PlayerState) に保存された購入状態がそのまま正であり、
         /// 復元すべき別個のトランザクション記録が存在しないため常に no-op (状態は変更しない)。
+        /// 失敗する要因が無いので成功を返す。
         /// </summary>
-        public void Restore(Action onComplete)
+        public void Restore(Action<bool> onComplete)
         {
             Debug.Log("[StubIapService] 購入復元 (本物SDK未導入・no-op)");
-            onComplete?.Invoke();
+            onComplete?.Invoke(true);
         }
 
         /// <summary>

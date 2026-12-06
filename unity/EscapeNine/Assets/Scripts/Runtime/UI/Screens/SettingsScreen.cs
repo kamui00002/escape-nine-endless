@@ -16,6 +16,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using EscapeNine.Core;
+using EscapeNine.Runtime.IAP;
 using EscapeNine.Runtime.Stage; // StageQualityTier (Phase 4.5 W5: 演出品質セグメント)
 
 namespace EscapeNine.Runtime.UI
@@ -409,31 +410,25 @@ namespace EscapeNine.Runtime.UI
         private void OnBuyAdRemovalTapped()
         {
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Iap.Purchase(PlayerState.ProductRemoveAds, success =>
+            App.I.Iap.Purchase(PlayerState.ProductRemoveAds, outcome =>
             {
-                if (success)
-                {
-                    RefreshDynamic();
-                    _purchaseStatusLabel.text = Loc.T("購入完了");
-                }
-                else
-                {
-                    _purchaseStatusLabel.text = Loc.T("購入処理に失敗しました");
-                }
+                if (outcome == PurchaseOutcome.Succeeded) RefreshDynamic();
+                var message = PurchaseMessages.ForPurchase(outcome); // キャンセル・承認待ちは null (何も出さない)
+                if (message != null) _purchaseStatusLabel.text = message;
             });
         }
 
         /// <summary>
         /// 購入の復元。IIapService.Restore 経由で行う。Swift: purchaseManager.restorePurchases()
-        /// 現状 (StubIapService) は復元対象のトランザクションが存在しないため常に no-op。
+        /// 失敗・ストア未接続のときは失敗と出す (Swift は成否を見ずに「復元完了」。PARITY_GAPS A)。
         /// </summary>
         private void OnRestorePurchasesTapped()
         {
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Iap.Restore(() =>
+            App.I.Iap.Restore(succeeded =>
             {
                 RefreshDynamic();
-                _purchaseStatusLabel.text = Loc.T("購入の復元が完了しました");
+                _purchaseStatusLabel.text = PurchaseMessages.ForRestore(succeeded);
             });
         }
 

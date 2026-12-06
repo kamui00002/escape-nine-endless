@@ -209,6 +209,7 @@
   "購入済み": "Owned",
   "購入を復元": "Restore Purchases",
   "購入の復元が完了しました": "Your purchases have been restored",
+  "購入の復元に失敗しました": "Couldn't restore purchases",
   "%@スキル: %@（%lld回）": "%1$@: %2$@ (%3$lld uses)",
   "購入済": "Owned",
   "その他": "Other",

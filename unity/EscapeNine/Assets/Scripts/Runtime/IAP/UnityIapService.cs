@@ -36,8 +36,8 @@ namespace EscapeNine.Runtime.IAP
         /// 引く必要がある)、どの呼び出しに対する結果かを productId をキーに対応付ける。
         /// 同一 productId の購入が同時に 2 件走ることはない前提 (Purchase() 側で多重発行をガード)。
         /// </summary>
-        private readonly Dictionary<string, Action<bool>> _pendingPurchaseCallbacks =
-            new Dictionary<string, Action<bool>>();
+        private readonly Dictionary<string, Action<PurchaseOutcome>> _pendingPurchaseCallbacks =
+            new Dictionary<string, Action<PurchaseOutcome>>();
 
         public UnityIapService(PlayerState player, AnalyticsService analytics = null)
         {
@@ -140,21 +140,21 @@ namespace EscapeNine.Runtime.IAP
 
         // MARK: - Purchase (Swift: PurchaseManager.purchaseCharacter/purchaseAdRemoval → StoreKitService.purchase)
 
-        public void Purchase(string productId, Action<bool> onComplete)
+        public void Purchase(string productId, Action<PurchaseOutcome> onComplete)
         {
             if (!_isConnected || _store == null)
             {
                 Debug.LogWarning($"[UnityIapService] ストア未接続のため購入失敗: {productId}");
-                onComplete?.Invoke(false);
+                onComplete?.Invoke(PurchaseOutcome.Failed);
                 return;
             }
 
             if (_pendingPurchaseCallbacks.ContainsKey(productId))
             {
                 // 二重タップ等で同一商品の購入が既に進行中。既存の onComplete を上書きすると
-                // 呼び出し漏れ (silent failure) になるため、ここで即座に false を返して終わらせる。
+                // 呼び出し漏れ (silent failure) になるため、ここで即座に失敗を返して終わらせる。
                 Debug.LogWarning($"[UnityIapService] 既に購入処理中のため多重リクエストを拒否: {productId}");
-                onComplete?.Invoke(false);
+                onComplete?.Invoke(PurchaseOutcome.Failed);
                 return;
             }
 
@@ -162,7 +162,7 @@ namespace EscapeNine.Runtime.IAP
             if (product == null)
             {
                 Debug.LogWarning($"[UnityIapService] 商品が見つからない (未取得または不正なID): {productId}");
-                onComplete?.Invoke(false);
+                onComplete?.Invoke(PurchaseOutcome.Failed);
                 return;
             }
 
@@ -213,7 +213,7 @@ namespace EscapeNine.Runtime.IAP
             if (_pendingPurchaseCallbacks.TryGetValue(productId, out var callback))
             {
                 _pendingPurchaseCallbacks.Remove(productId);
-                callback?.Invoke(true);
+                callback?.Invoke(PurchaseOutcome.Succeeded);
             }
         }
 
@@ -239,6 +239,7 @@ namespace EscapeNine.Runtime.IAP
         /// <summary>
         /// 購入そのものが失敗 (ユーザーキャンセル・決済拒否等)。Swift の
         /// purchaseState = .failed(error) / userCancelled → return false に相当。
+        /// キャンセルは Swift と同じく画面に何も出さないため、失敗と分けて返す。
         /// </summary>
         private void OnPurchaseFailed(FailedOrder failedOrder)
         {
@@ -249,13 +250,15 @@ namespace EscapeNine.Runtime.IAP
             if (!string.IsNullOrEmpty(productId) && _pendingPurchaseCallbacks.TryGetValue(productId, out var callback))
             {
                 _pendingPurchaseCallbacks.Remove(productId);
-                callback?.Invoke(false);
+                callback?.Invoke(failedOrder.FailureReason == PurchaseFailureReason.UserCancelled
+                    ? PurchaseOutcome.Cancelled
+                    : PurchaseOutcome.Failed);
             }
         }
 
         /// <summary>
         /// 親の承認待ち等で購入が保留。Swift の case .pending: purchaseState = .pending; return false
-        /// と同じく、今回の呼び出しとしては失敗 (未完了) 扱いで即座に onComplete(false) する
+        /// と同じく、今回の呼び出しとしては未完了 (承認待ち) で即座に onComplete する
         /// (承認が下りて後日 OnPurchasePending が飛んできた時点で PlayerState への付与は別途行われる)。
         /// </summary>
         private void OnPurchaseDeferred(DeferredOrder order)
@@ -267,18 +270,18 @@ namespace EscapeNine.Runtime.IAP
             if (!string.IsNullOrEmpty(productId) && _pendingPurchaseCallbacks.TryGetValue(productId, out var callback))
             {
                 _pendingPurchaseCallbacks.Remove(productId);
-                callback?.Invoke(false);
+                callback?.Invoke(PurchaseOutcome.Pending);
             }
         }
 
         // MARK: - Restore (Swift: PurchaseManager.restorePurchases → StoreKitService.restorePurchases)
 
-        public void Restore(Action onComplete)
+        public void Restore(Action<bool> onComplete)
         {
             if (!_isConnected || _store == null)
             {
                 Debug.LogWarning("[UnityIapService] ストア未接続のため復元をスキップ");
-                onComplete?.Invoke();
+                onComplete?.Invoke(false);
                 return;
             }
 
@@ -295,7 +298,7 @@ namespace EscapeNine.Runtime.IAP
                 {
                     Debug.LogWarning($"[UnityIapService] 購入復元リクエスト失敗: {error}");
                 }
-                onComplete?.Invoke();
+                onComplete?.Invoke(success);
             });
         }
 

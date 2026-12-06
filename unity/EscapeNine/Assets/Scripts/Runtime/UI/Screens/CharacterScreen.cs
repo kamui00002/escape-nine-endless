@@ -16,6 +16,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using EscapeNine.Core;
+using EscapeNine.Runtime.IAP;
 
 namespace EscapeNine.Runtime.UI
 {
@@ -443,19 +444,15 @@ namespace EscapeNine.Runtime.UI
             string productId = ProductIdFor(type);
             if (string.IsNullOrEmpty(productId)) return;
 
-            App.I.Iap.Purchase(productId, success =>
+            App.I.Iap.Purchase(productId, outcome =>
             {
-                if (success)
+                if (outcome == PurchaseOutcome.Succeeded)
                 {
                     App.I.Player.SelectCharacter(type);
                     RefreshCards();
-                    ShowToast(Loc.T("購入完了"));
                 }
-                else
-                {
-                    // 製品版でも出る文なので、開発中の言い回しは使わない (Swift と同じ文。2026-12-06)
-                    ShowToast(Loc.T("購入処理に失敗しました"));
-                }
+                var message = PurchaseMessages.ForPurchase(outcome); // キャンセル・承認待ちは null (何も出さない)
+                if (message != null) ShowToast(message);
             });
         }
 

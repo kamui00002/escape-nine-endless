@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using EscapeNine.Core;
+using EscapeNine.Runtime.IAP;
 
 namespace EscapeNine.Runtime.UI
 {
@@ -304,17 +305,11 @@ namespace EscapeNine.Runtime.UI
         private void OnPurchaseTapped(string productId)
         {
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Iap.Purchase(productId, success =>
+            App.I.Iap.Purchase(productId, outcome =>
             {
-                if (success)
-                {
-                    RefreshItems();
-                    ShowToast(Loc.T("購入完了"));
-                }
-                else
-                {
-                    ShowToast(Loc.T("購入処理に失敗しました"));
-                }
+                if (outcome == PurchaseOutcome.Succeeded) RefreshItems();
+                var message = PurchaseMessages.ForPurchase(outcome); // キャンセル・承認待ちは null (何も出さない)
+                if (message != null) ShowToast(message);
             });
         }
 
@@ -322,16 +317,15 @@ namespace EscapeNine.Runtime.UI
         /// 購入の復元。IIapService.Restore 経由で行う。
         ///   Swift 正本: purchaseManager.restorePurchases (AppStore.sync +
         ///   Transaction.currentEntitlements 走査)。
-        ///   現状 (StubIapService) はローカル PlayerPrefs 保存のみで「復元」の対象が存在しないため
-        ///   常に no-op → 案内トースト。
+        ///   失敗・ストア未接続のときは失敗と出す (Swift は成否を見ずに「復元完了」。PARITY_GAPS A)。
         /// </summary>
         private void OnRestoreTapped()
         {
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Iap.Restore(() =>
+            App.I.Iap.Restore(succeeded =>
             {
                 RefreshItems();
-                ShowToast(Loc.T("購入の復元が完了しました"));
+                ShowToast(PurchaseMessages.ForRestore(succeeded));
             });
         }
     }

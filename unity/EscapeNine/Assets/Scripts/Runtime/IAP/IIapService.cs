@@ -22,14 +22,16 @@ namespace EscapeNine.Runtime.IAP
         /// StoreKitService.purchase(productID:) 相当。
         /// onComplete は成功/失敗いずれの場合も必ず呼ぶ契約 (Ads/IAdService と同じ思想、
         /// 呼び出し側はこれを UI 更新の合図として使うため実装側で握り潰してはならない)。
+        /// 結果はキャンセル・承認待ちを失敗と分けて返す (Swift は この 2 つで何も出さないため)。
         /// </summary>
-        void Purchase(string productId, Action<bool> onComplete);
+        void Purchase(string productId, Action<PurchaseOutcome> onComplete);
 
         /// <summary>
         /// 購入を復元する。Swift: PurchaseManager.restorePurchases → StoreKitService.restorePurchases
-        /// 相当。onComplete は必ず呼ぶ契約 (silent failure 禁止)。
+        /// 相当。onComplete は必ず呼ぶ契約 (silent failure 禁止)。引数は復元リクエストが成功したか
+        /// (ストア未接続も false)。
         /// </summary>
-        void Restore(Action onComplete);
+        void Restore(Action<bool> onComplete);
 
         /// <summary>
         /// 商品が購入済みか (Swift: StoreKitService.isPurchased(_:))。
