@@ -70,10 +70,10 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildHeader(RectTransform parent)
         {
-            UIFactory.SecondaryButton(parent, "BackButton", "< 戻る", 0.12f, 0.955f, 0.18f, 0.045f,
+            UIFactory.SecondaryButton(parent, "BackButton", "< " + Loc.T("戻る"), 0.12f, 0.955f, 0.18f, 0.045f,
                 OnBackTapped, 36);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "実績", 64, UITheme.TextColor,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("実績"), 64, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.955f, 0.5f, 0.05f);
 
@@ -181,7 +181,7 @@ namespace EscapeNine.Runtime.UI
 
             // Swift: checkmark.circle.fill (success) / lock.fill (減光)。legacy Text は SF Symbols を
             // 描画できないため文字ラベルで代替 (他画面と同じ簡略化方針)。
-            var status = UIFactory.Label(row, "Status", isUnlocked ? "解除済み" : "未解除", 32,
+            var status = UIFactory.Label(row, "Status", isUnlocked ? Loc.T("解除済み") : Loc.T("未解除"), 32,
                 isUnlocked ? UITheme.Success : UITheme.WithAlpha(UITheme.TextColor, 0.35f),
                 TextAnchor.MiddleRight, FontStyle.Bold);
             UIFactory.Place((RectTransform)status.transform, 0.89f, 0.5f, 0.20f, 0.6f);

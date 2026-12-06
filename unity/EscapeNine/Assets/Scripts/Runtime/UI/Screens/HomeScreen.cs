@@ -434,7 +434,7 @@ namespace EscapeNine.Runtime.UI
             playGlow.raycastTarget = false;
             UIFactory.Place((RectTransform)playGlow.transform, 0.5f, 0.685f, w + 0.07f, 0.06f + 0.035f);
 
-            Button play = CreateElevatedButton(parent, "PlayButton", "冒険を始める", 60,
+            Button play = CreateElevatedButton(parent, "PlayButton", Loc.T("冒険を始める"), 60,
                 UITheme.Main, UITheme.Background, 0.5f, 0.685f, w, 0.06f, TriggerPlay);
             var playLabel = play.GetComponentInChildren<TextMeshProUGUI>();
             if (playLabel != null) playLabel.fontStyle = FontStyles.Bold;
@@ -446,30 +446,30 @@ namespace EscapeNine.Runtime.UI
             // 3〜8. セカンダリボタン群 (Swift: GameButton style: .secondary、並び順も正本どおり
             // キャラクター→ランキング→ショップ→[実績|遊び方]→設定→遺物庫。遺物庫のみ Swift 正本に
             // 対応なし、Unity 独自の Phase 5c メタ進行導線)
-            CreateSecondaryButton(parent, "CharacterButton", "キャラクター", 0.5f, 0.550f, w, h,
+            CreateSecondaryButton(parent, "CharacterButton", Loc.T("キャラクター"), 0.5f, 0.550f, w, h,
                 () => NavigateTo(ScreenId.CharacterSelect));
-            CreateSecondaryButton(parent, "RankingButton", "ランキング", 0.5f, 0.550f - gap, w, h,
+            CreateSecondaryButton(parent, "RankingButton", Loc.T("ランキング"), 0.5f, 0.550f - gap, w, h,
                 () => NavigateTo(ScreenId.Ranking));
-            CreateSecondaryButton(parent, "ShopButton", "ショップ", 0.5f, 0.550f - gap * 2, w, h,
+            CreateSecondaryButton(parent, "ShopButton", Loc.T("ショップ"), 0.5f, 0.550f - gap * 2, w, h,
                 () => NavigateTo(ScreenId.Shop));
 
             // ペア行 (実績 / 遊び方)。頻度の低い参照系アクションを1行にまとめて視覚的な階層を付ける。
             const float pairGap = 0.02f;
             const float pairW = (w - pairGap) * 0.5f;
             float pairCy = 0.550f - gap * 3;
-            CreateSecondaryButton(parent, "AchievementButton", "実績",
+            CreateSecondaryButton(parent, "AchievementButton", Loc.T("実績"),
                 0.5f - pairW * 0.5f - pairGap * 0.5f, pairCy, pairW, h,
                 () => NavigateTo(ScreenId.Achievements));
-            CreateSecondaryButton(parent, "HowToButton", "遊び方",
+            CreateSecondaryButton(parent, "HowToButton", Loc.T("遊び方"),
                 0.5f + pairW * 0.5f + pairGap * 0.5f, pairCy, pairW, h,
                 () => NavigateTo(ScreenId.Tutorial));
 
-            CreateSecondaryButton(parent, "SettingsButton", "設定", 0.5f, 0.550f - gap * 4, w, h,
+            CreateSecondaryButton(parent, "SettingsButton", Loc.T("設定"), 0.5f, 0.550f - gap * 4, w, h,
                 () => NavigateTo(ScreenId.Settings));
 
             // 遺物庫 (Phase 5c、MetaShopScreen)。既存の「ショップ」(ScreenId.Shop = IAP でのキャラ購入・
             // 広告削除) とは別物なので、混同を避けるため「遺物庫」(レリックを集め・管理する場所) と命名する。
-            CreateSecondaryButton(parent, "RelicVaultButton", "遺物庫", 0.5f, 0.550f - gap * 5, w, h,
+            CreateSecondaryButton(parent, "RelicVaultButton", Loc.T("遺物庫"), 0.5f, 0.550f - gap * 5, w, h,
                 () => NavigateTo(ScreenId.MetaShop));
         }
 
@@ -541,7 +541,7 @@ namespace EscapeNine.Runtime.UI
 
             // HD-2D (2026-07-06): 塗りを ButtonFill に (旧 BackgroundSecondary は背景と同化して見えなく
             // なる問題があった。CreateSecondaryButton と同じ修正、詳細はそちらのコメント参照)。
-            var btn = UIFactory.TextButton(card, "DailyChallengeButton", "デイリーチャレンジ", 48,
+            var btn = UIFactory.TextButton(card, "DailyChallengeButton", Loc.T("デイリーチャレンジ"), 48,
                 UITheme.ButtonFill, UITheme.GoldText, () =>
                 {
                     App.I.Audio.PlaySfx("button_tap");
@@ -559,7 +559,7 @@ namespace EscapeNine.Runtime.UI
                 UIFactory.Place((RectTransform)_dailyMainLabel.transform, 0.42f, 0.66f, 0.8f, 0.55f);
                 _dailyMainLabel.alignment = TextAlignmentOptions.Left; // TextAnchor.MiddleLeft 相当 (UIFactory.ToTmpAlignment と同じ対応)
             }
-            _dailySubLabel = UIFactory.Label(rt, "SubLabel", "毎日新しい挑戦", 30,
+            _dailySubLabel = UIFactory.Label(rt, "SubLabel", Loc.T("毎日新しい挑戦"), 30,
                 UITheme.WithAlpha(UITheme.TextColor, 0.6f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)_dailySubLabel.transform, 0.42f, 0.24f, 0.8f, 0.4f);
 
@@ -584,7 +584,7 @@ namespace EscapeNine.Runtime.UI
             }
             if (_dailySubLabel != null)
             {
-                _dailySubLabel.text = completed ? "本日クリア済み" : "毎日新しい挑戦";
+                _dailySubLabel.text = completed ? Loc.T("本日クリア済み") : Loc.T("毎日新しい挑戦");
             }
             if (_dailyNewBadge != null)
             {
@@ -605,7 +605,7 @@ namespace EscapeNine.Runtime.UI
             UIFactory.Place((RectTransform)_floorNumberLabel.transform, 0.5f, 0.235f, 0.8f, 0.04f);
 #else
             // リリース: Swift 準拠の2行表示 (見出し + 大きな数字)
-            var caption = UIFactory.Label(parent, "FloorCaptionLabel", "最高到達階層", 40,
+            var caption = UIFactory.Label(parent, "FloorCaptionLabel", Loc.T("最高到達階層"), 40,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f));
             UIFactory.Place((RectTransform)caption.transform, 0.5f, 0.238f, 0.6f, 0.025f);
 
@@ -663,16 +663,16 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.Background, 0.95f));
             _rankingRenewalNoticeOverlay = overlay.gameObject;
 
-            var title = UIFactory.Label(overlay, "Title", "世界ランキングをリニューアル", 52, UITheme.GoldText,
+            var title = UIFactory.Label(overlay, "Title", Loc.T("世界ランキングをリニューアル"), 52, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.64f, 0.85f, 0.08f);
 
             var body = UIFactory.Label(overlay, "Body",
-                "オンラインランキングを新しくしました。以前の記録から順位が引き継がれない場合があります。新しく挑戦して世界に挑もう！",
+                Loc.T("オンラインランキングを新しくしました。以前の記録から順位が引き継がれない場合があります。新しく挑戦して世界に挑もう！"),
                 34, UITheme.TextColor);
             UIFactory.Place((RectTransform)body.transform, 0.5f, 0.47f, 0.82f, 0.22f);
 
-            UIFactory.SecondaryButton(overlay, "CloseButton", "とじる", 0.5f, 0.28f, 0.5f, 0.06f,
+            UIFactory.SecondaryButton(overlay, "CloseButton", Loc.T("とじる"), 0.5f, 0.28f, 0.5f, 0.06f,
                 HideRankingRenewalNotice, 48);
 
             _rankingRenewalNoticeOverlay.SetActive(false);

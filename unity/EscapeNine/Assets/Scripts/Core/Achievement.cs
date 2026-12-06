@@ -21,32 +21,35 @@ namespace EscapeNine.Core
 
     public static class AchievementInfo
     {
-        /// <summary>表示名。Swift: Achievement.rawValue</summary>
+        /// <summary>
+        /// 表示名。Swift: Achievement.title (rawValue は Swift の保存キーなので、表示だけ Loc で訳す)。
+        /// Unity の保存キーは enum 名 (save-compat-ledger)。ここを変えても保存には響かない。
+        /// </summary>
         public static string Title(this Achievement a) => a switch
         {
-            Achievement.FirstWin => "初勝利",
-            Achievement.Floor10 => "階層10到達",
-            Achievement.Floor25 => "階層25到達",
-            Achievement.Floor50 => "階層50到達",
-            Achievement.Floor75 => "階層75到達",
-            Achievement.Floor100 => "階層100到達",
-            Achievement.NoSkillWin => "素手の達人",
-            Achievement.SpeedRunner => "スピードランナー",
-            Achievement.Survivor => "生存者",
+            Achievement.FirstWin => Loc.T("初勝利"),
+            Achievement.Floor10 => Loc.T("階層10到達"),
+            Achievement.Floor25 => Loc.T("階層25到達"),
+            Achievement.Floor50 => Loc.T("階層50到達"),
+            Achievement.Floor75 => Loc.T("階層75到達"),
+            Achievement.Floor100 => Loc.T("階層100到達"),
+            Achievement.NoSkillWin => Loc.T("素手の達人"),
+            Achievement.SpeedRunner => Loc.T("スピードランナー"),
+            Achievement.Survivor => Loc.T("生存者"),
             _ => ""
         };
 
         public static string Description(this Achievement a) => a switch
         {
-            Achievement.FirstWin => "初めてゲームをクリアした",
-            Achievement.Floor10 => "階層10に到達した",
-            Achievement.Floor25 => "階層25に到達した",
-            Achievement.Floor50 => "階層50に到達した",
-            Achievement.Floor75 => "階層75に到達した",
-            Achievement.Floor100 => "階層100に到達した",
-            Achievement.NoSkillWin => "スキルを使わずに階層10をクリアした",
-            Achievement.SpeedRunner => "BPM180以上で階層20に到達した",
-            Achievement.Survivor => "階層30をノーミスでクリアした",
+            Achievement.FirstWin => Loc.T("初めて階層をクリアした"),
+            Achievement.Floor10 => Loc.T("階層10に到達した"),
+            Achievement.Floor25 => Loc.T("階層25に到達した"),
+            Achievement.Floor50 => Loc.T("階層50に到達した"),
+            Achievement.Floor75 => Loc.T("階層75に到達した"),
+            Achievement.Floor100 => Loc.T("階層100に到達した"),
+            Achievement.NoSkillWin => Loc.F("スキルを使わずに階層%lldをクリアした", 10),
+            Achievement.SpeedRunner => Loc.F("BPM%lld以上の階層に到達した", 180),
+            Achievement.Survivor => Loc.F("階層%lldをクリアした", 30),
             _ => ""
         };
     }

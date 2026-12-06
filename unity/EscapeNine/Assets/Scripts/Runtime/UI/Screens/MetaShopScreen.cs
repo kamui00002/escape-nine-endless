@@ -122,10 +122,10 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildHeader(RectTransform parent)
         {
-            UIFactory.SecondaryButton(parent, "BackButton", "< 戻る", 0.12f, 0.955f, 0.18f, 0.045f,
+            UIFactory.SecondaryButton(parent, "BackButton", "< " + Loc.T("戻る"), 0.12f, 0.955f, 0.18f, 0.045f,
                 OnBackTapped, 36);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "遺物庫", 64, UITheme.TextColor,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("遺物庫"), 64, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.955f, 0.5f, 0.05f);
         }
@@ -140,7 +140,7 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildCurrencySection(RectTransform parent)
         {
-            _currencyLabel = UIFactory.Label(parent, "CurrencyLabel", "残光: 0", 44, UITheme.GoldText,
+            _currencyLabel = UIFactory.Label(parent, "CurrencyLabel", Loc.F("残光: %lld", 0), 44, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_currencyLabel.transform, 0.5f, 0.895f, 0.7f, 0.05f);
         }
@@ -149,11 +149,11 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildStarterPerkHeader(RectTransform parent)
         {
-            var section = UIFactory.Label(parent, "StarterPerkSection", "スターターパーク (Common/Uncommonのみ)",
+            var section = UIFactory.Label(parent, "StarterPerkSection", Loc.T("スターターパーク (Common/Uncommonのみ)"),
                 30, UITheme.GoldText, TextAnchor.MiddleLeft, FontStyle.Bold);
             UIFactory.Place((RectTransform)section.transform, 0.5f, 0.8375f, 0.92f, 0.045f);
 
-            _equippedLabel = UIFactory.Label(parent, "EquippedLabel", "現在の装備: なし", 26,
+            _equippedLabel = UIFactory.Label(parent, "EquippedLabel", Loc.T("現在の装備: なし"), 26,
                 UITheme.WithAlpha(UITheme.TextColor, 0.8f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)_equippedLabel.transform, 0.5f, 0.7875f, 0.92f, 0.035f);
         }
@@ -176,7 +176,7 @@ namespace EscapeNine.Runtime.UI
             UIFactory.BorderTrim(panel, "FutureSectionBorder", UITheme.Accent, 0.3f);
 
             var label = UIFactory.Label(panel, "FutureLabel",
-                "コスメティック・レリックプール拡張・追加キャラクター (近日追加)", 24,
+                Loc.T("コスメティック・レリックプール拡張・追加キャラクター (近日追加)"), 24,
                 UITheme.WithAlpha(UITheme.TextColor, 0.45f), TextAnchor.MiddleCenter, FontStyle.Italic);
             UIFactory.Place((RectTransform)label.transform, 0.5f, 0.5f, 0.9f, 0.6f);
         }
@@ -187,17 +187,17 @@ namespace EscapeNine.Runtime.UI
         {
             var player = App.I.Player;
 
-            _currencyLabel.text = "残光: " + player.MetaCurrency;
-            _equippedLabel.text = "現在の装備: " + CurrentEquippedName(player);
+            _currencyLabel.text = Loc.F("残光: %lld", player.MetaCurrency);
+            _equippedLabel.text = Loc.F("現在の装備: %@", CurrentEquippedName(player));
 
             RebuildRows(player);
         }
 
         private static string CurrentEquippedName(PlayerState player)
         {
-            if (string.IsNullOrEmpty(player.StarterPerkRelicId)) return "なし";
+            if (string.IsNullOrEmpty(player.StarterPerkRelicId)) return Loc.T("なし");
             RelicDefinition? def = RelicCatalog.Find(player.StarterPerkRelicId);
-            return def?.Name ?? "なし";
+            return def?.DisplayName ?? Loc.T("なし");
         }
 
         /// <summary>行を全て作り直す (対象は8種固定なので開くたび全再構築で十分軽い、AchievementScreen と同方針)。</summary>
@@ -257,12 +257,12 @@ namespace EscapeNine.Runtime.UI
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             UIFactory.Place((RectTransform)rarityLabel.transform, 0.095f, 0.78f, 0.15f, 0.28f);
 
-            var nameLabel = UIFactory.Label(row, "Name", def.Name, 32,
+            var nameLabel = UIFactory.Label(row, "Name", def.DisplayName, 32,
                 unlocked ? UITheme.TextColor : UITheme.WithAlpha(UITheme.TextColor, 0.55f),
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             UIFactory.Place((RectTransform)nameLabel.transform, 0.36f, 0.70f, 0.54f, 0.32f);
 
-            var descLabel = UIFactory.Label(row, "Description", def.Description, 20,
+            var descLabel = UIFactory.Label(row, "Description", def.DisplayDescription, 20,
                 UITheme.WithAlpha(UITheme.TextColor, unlocked ? 0.7f : 0.4f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)descLabel.transform, 0.36f, 0.30f, 0.54f, 0.42f);
 
@@ -283,7 +283,7 @@ namespace EscapeNine.Runtime.UI
 
             // HD-2D (2026-07-07): 塗りを ButtonFill に (行が Card 化されたため Card 二重掛けはせず
             // EmbossTrim のみ足す)。afford/not-afford の意味は文字色 (fg) 側が担うため塗り変更の影響はない。
-            var btn = UIFactory.TextButton(row, "UnlockButton", $"解放\n残光{cost}", 22,
+            var btn = UIFactory.TextButton(row, "UnlockButton", Loc.F("解放\n残光%lld", cost), 22,
                 UITheme.ButtonFill, affordable ? UITheme.Available : UITheme.WithAlpha(UITheme.TextColor, 0.35f),
                 () => OnUnlockTapped(def.Id, cost));
             UIFactory.Place((RectTransform)btn.transform, 0.865f, 0.5f, 0.22f, 0.72f);
@@ -293,7 +293,7 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildEquipToggleButton(RectTransform row, RelicDefinition def, bool equipped)
         {
-            string label = equipped ? "解除" : "装備";
+            string label = equipped ? Loc.T("解除") : Loc.T("装備");
             // HD-2D (2026-07-07): 未装備時の塗りを Background → ButtonFill に (行の Card 化に伴い視認性確保)。
             Color bg = equipped ? UITheme.Success : UITheme.ButtonFill;
             Color fg = equipped ? UITheme.Background : UITheme.TextColor;
@@ -342,7 +342,7 @@ namespace EscapeNine.Runtime.UI
             bool success = App.I.Player.TryUnlockRelic(relicId, cost);
             if (!success)
             {
-                ShowToast("残光が足りません");
+                ShowToast(Loc.T("残光が足りません"));
                 return;
             }
             RefreshAll();

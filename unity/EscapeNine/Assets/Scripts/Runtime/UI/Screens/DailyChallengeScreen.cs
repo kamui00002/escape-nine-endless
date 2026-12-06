@@ -79,10 +79,10 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildHeader(RectTransform parent)
         {
-            UIFactory.SecondaryButton(parent, "BackButton", "< 戻る", 0.14f, 0.955f, 0.22f, 0.045f,
+            UIFactory.SecondaryButton(parent, "BackButton", "< " + Loc.T("戻る"), 0.14f, 0.955f, 0.22f, 0.045f,
                 OnBackTapped, 36);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "デイリーチャレンジ", 54, UITheme.GoldText,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("デイリーチャレンジ"), 54, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.895f, 0.8f, 0.05f);
 
@@ -117,7 +117,7 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildConditionRows(RectTransform parent)
         {
-            var caption = UIFactory.Label(parent, "ConditionsCaption", "本日の条件", 36,
+            var caption = UIFactory.Label(parent, "ConditionsCaption", Loc.T("本日の条件"), 36,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)caption.transform, 0.5f, 0.685f, 0.8f, 0.035f);
 
@@ -145,14 +145,14 @@ namespace EscapeNine.Runtime.UI
         {
             // HD-2D (2026-07-07): 完了/未完了で色を動的に塗り替える (RefreshAll) ため、塗りを固定する
             // SecondaryButton ではなく ElevatedButton (Card 化のみ、色は渡した値のまま維持) を使う。
-            var action = UIFactory.ElevatedButton(parent, "ActionButton", "チャレンジ開始", 52,
+            var action = UIFactory.ElevatedButton(parent, "ActionButton", Loc.T("チャレンジ開始"), 52,
                 UITheme.Available, UITheme.Background, 0.5f, 0.30f, 0.62f, 0.06f, OnActionTapped);
             UIFactory.EmbossTrim(action.transform, "ActionEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
             _actionButtonImage = action.GetComponent<Image>();
             _actionButtonLabel = action.GetComponentInChildren<TextMeshProUGUI>();
             if (_actionButtonLabel != null) _actionButtonLabel.fontStyle = FontStyles.Bold;
 
-            UIFactory.SecondaryButton(parent, "BackBottomButton", "戻る", 0.5f, 0.215f, 0.62f, 0.05f,
+            UIFactory.SecondaryButton(parent, "BackBottomButton", Loc.T("戻る"), 0.5f, 0.215f, 0.62f, 0.05f,
                 OnBackTapped, 48);
         }
 
@@ -169,7 +169,7 @@ namespace EscapeNine.Runtime.UI
             if (store.TodaysChallenge.IsCompleted)
             {
                 int floor = store.TodaysChallenge.AchievedFloor ?? 0;
-                ShowToast("本日は挑戦済みです (到達: " + floor + "階)");
+                ShowToast(Loc.F("本日は挑戦済みです (到達: %lld階)", floor));
                 return;
             }
 
@@ -195,7 +195,7 @@ namespace EscapeNine.Runtime.UI
             if (completed)
             {
                 int floor = challenge.AchievedFloor ?? 0;
-                _completedFloorLabel.text = "クリア済み (到達: " + floor + "階)";
+                _completedFloorLabel.text = Loc.F("クリア済み (到達: %lld階)", floor);
             }
 
             for (int i = 0; i < MaxConditionRows; i++)
@@ -205,7 +205,7 @@ namespace EscapeNine.Runtime.UI
                 if (has) _conditionLabels[i].text = challenge.Conditions[i].Description;
             }
 
-            _actionButtonLabel.text = completed ? "記録を確認" : "チャレンジ開始";
+            _actionButtonLabel.text = completed ? Loc.T("記録を確認") : Loc.T("チャレンジ開始");
             _actionButtonImage.color = completed ? UITheme.BackgroundSecondary : UITheme.Available;
             _actionButtonLabel.color = completed ? UITheme.TextColor : UITheme.Background;
         }

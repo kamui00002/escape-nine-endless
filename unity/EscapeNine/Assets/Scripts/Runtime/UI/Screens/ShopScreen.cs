@@ -80,7 +80,7 @@ namespace EscapeNine.Runtime.UI
             BuildHeader(safe);
 
             // --- キャラクターセクション (Swift: Text("キャラクター") + ShopItemCard x3) ---
-            var sectionCharacters = UIFactory.Label(safe, "SectionCharacters", "キャラクター", 40,
+            var sectionCharacters = UIFactory.Label(safe, "SectionCharacters", Loc.T("キャラクター"), 40,
                 UITheme.GoldText, TextAnchor.MiddleLeft, FontStyle.Bold); // Swift: textSecondary
             UIFactory.Place((RectTransform)sectionCharacters.transform, 0.5f, 0.875f, 0.92f, 0.035f);
 
@@ -91,13 +91,13 @@ namespace EscapeNine.Runtime.UI
             BuildCharacterItem(safe, 0.575f, CharacterType.Knight, PlayerState.ProductKnight);
 
             // --- その他セクション (Swift: Text("その他") + 広告削除) ---
-            var sectionOther = UIFactory.Label(safe, "SectionOther", "その他", 40,
+            var sectionOther = UIFactory.Label(safe, "SectionOther", Loc.T("その他"), 40,
                 UITheme.GoldText, TextAnchor.MiddleLeft, FontStyle.Bold);
             UIFactory.Place((RectTransform)sectionOther.transform, 0.5f, 0.50f, 0.92f, 0.035f);
 
             // 広告削除アイコンは 🚫 の代替としてテキスト "AD" (Warning 色) を使う
-            BuildShopItem(safe, 0.42f, null, "AD", "広告削除",
-                "すべての広告を非表示にします", AdRemovalPriceText, PlayerState.ProductRemoveAds);
+            BuildShopItem(safe, 0.42f, null, "AD", Loc.T("広告削除"),
+                Loc.T("すべての広告を非表示にします"), AdRemovalPriceText, PlayerState.ProductRemoveAds);
 
             BuildRestoreButton(safe);
             BuildToast(safe);
@@ -113,10 +113,10 @@ namespace EscapeNine.Runtime.UI
 
             // 戻る (Swift: chevron.left → SF Symbol 不可のため "<" テキスト。dismiss() = Home へ)
             // HD-2D (2026-07-07): Home のサブボタンと同じ質感 (ButtonFill 塗り + EmbossTrim) に統一。
-            UIFactory.SecondaryButton(parent, "BackButton", "< 戻る", 0.12f, 0.965f, 0.18f, 0.042f,
+            UIFactory.SecondaryButton(parent, "BackButton", "< " + Loc.T("戻る"), 0.12f, 0.965f, 0.18f, 0.042f,
                 OnBackTapped, 34);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "ショップ", 50, UITheme.TextColor,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("ショップ"), 50, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.965f, 0.5f, 0.05f);
         }
@@ -139,7 +139,7 @@ namespace EscapeNine.Runtime.UI
             var skill = character.Skill;
 
             // 例: "透明化スキル: 鬼に当たっても無敵（7回）" — Swift の表記フォーマットを踏襲
-            string description = $"{skill.Name}スキル: {skill.Description}（{skill.MaxUsage}回）";
+            string description = Loc.F("%@スキル: %@（%lld回）", skill.Name, skill.Description, skill.MaxUsage);
             string price = "¥" + GameConfig.PremiumCharacterPrice; // Swift: priceString フォールバック "¥240"
 
             BuildShopItem(parent, cy, character.SpriteName, null, character.Name, description, price, productId);
@@ -204,7 +204,7 @@ namespace EscapeNine.Runtime.UI
 
             var badge = UIFactory.ColorRect(body, "PurchasedBadge", UITheme.WithAlpha(UITheme.Success, 0.15f));
             UIFactory.Place((RectTransform)badge.transform, 0.86f, 0.5f, 0.20f, 0.52f);
-            var badgeLabel = UIFactory.Label(badge.transform, "Label", "購入済", 32, UITheme.Success);
+            var badgeLabel = UIFactory.Label(badge.transform, "Label", Loc.T("購入済"), 32, UITheme.Success);
             UIFactory.Place((RectTransform)badgeLabel.transform, 0.5f, 0.5f, 1f, 1f);
             w.PurchasedBadge = badge.gameObject;
 
@@ -216,7 +216,7 @@ namespace EscapeNine.Runtime.UI
         private void BuildRestoreButton(RectTransform parent)
         {
             // HD-2D (2026-07-07): Home のサブボタンと同じ質感に統一。
-            UIFactory.SecondaryButton(parent, "RestoreButton", "購入を復元", 0.5f, 0.30f, 0.92f, 0.055f,
+            UIFactory.SecondaryButton(parent, "RestoreButton", Loc.T("購入を復元"), 0.5f, 0.30f, 0.92f, 0.055f,
                 OnRestoreTapped, 34);
         }
 
@@ -309,11 +309,11 @@ namespace EscapeNine.Runtime.UI
                 if (success)
                 {
                     RefreshItems();
-                    ShowToast("(デバッグ) 購入処理を完了しました");
+                    ShowToast(Loc.T("(デバッグ) 購入処理を完了しました"));
                 }
                 else
                 {
-                    ShowToast("購入機能は準備中です。アップデートをお待ちください");
+                    ShowToast(Loc.T("購入機能は準備中です。アップデートをお待ちください"));
                 }
             });
         }
@@ -331,7 +331,7 @@ namespace EscapeNine.Runtime.UI
             App.I.Iap.Restore(() =>
             {
                 RefreshItems();
-                ShowToast("購入の復元は準備中です");
+                ShowToast(Loc.T("購入の復元は準備中です"));
             });
         }
     }

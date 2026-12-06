@@ -10,6 +10,7 @@
 // タイミングでのみ呼ばれるため null になることはない想定だが、host==null は FxKit 側で
 // 安全に no-op されるため未初期化でも例外にはならない)。
 
+using EscapeNine.Core;
 using EscapeNine.Runtime.UI.Fx;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,11 +40,11 @@ namespace EscapeNine.Runtime.UI
             // 塗りは金属/石の計器らしく一段明るい暖色グラデ (既定の暗色だと盤面背景と同化するため)。
             Rect = UIFactory.Card(parent, "BPMInfo", out _, UITheme.PanelFillTop, UITheme.PanelFillBottom);
 
-            _floorValue = BuildColumn(Rect, "Floor", "階層", 0.18f, UITheme.Available);
+            _floorValue = BuildColumn(Rect, "Floor", Loc.T("階層"), 0.18f, UITheme.Available);
             BuildDivider(Rect, "Divider1", 0.345f);
             _bpmValue = BuildColumn(Rect, "BPM", "BPM", 0.50f, UITheme.GoldText);
             BuildDivider(Rect, "Divider2", 0.655f);
-            _speedValue = BuildColumn(Rect, "Speed", "速度", 0.82f, UITheme.Success);
+            _speedValue = BuildColumn(Rect, "Speed", Loc.T("速度"), 0.82f, UITheme.Success);
 
             // 計器パネルらしい縁取り (HD-2D、2026-07-06): ゴールデンロッドの細い枠を全周に。
             UIFactory.BorderTrim(Rect, "BPMInfoBorder", UITheme.Accent, 0.72f);

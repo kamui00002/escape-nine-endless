@@ -73,6 +73,13 @@ namespace EscapeNine.Core
         }
 
         /// <summary>
+        /// 画面に出す名前と効果の文 (Loc で今の言語に引き直す)。Name / Description は日本語のまま持つ:
+        /// 定義は static readonly で、言語が決まる App.Awake より前に作られることがあるため、表示する直前に引く。
+        /// </summary>
+        public string DisplayName => Loc.T(Name);
+        public string DisplayDescription => Loc.T(Description);
+
+        /// <summary>
         /// このレリック1個分の効果を effects に加算適用する。
         /// スタック可レリックを複数所持している場合は、所持数分だけ呼び出し側が繰り返し呼ぶ。
         /// </summary>

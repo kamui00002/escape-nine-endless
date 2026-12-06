@@ -418,7 +418,7 @@ namespace EscapeNine.Runtime.Ranking
                 results.Add(new OnlineRankingEntry
                 {
                     UserId = userId,
-                    DisplayName = string.IsNullOrEmpty(displayName) ? "名無し" : displayName,
+                    DisplayName = string.IsNullOrEmpty(displayName) ? Loc.T("名無し") : displayName,
                     Floor = floor,
                     CharacterType = string.IsNullOrEmpty(characterType) ? "hero" : characterType,
                     IsMe = userId == myUid

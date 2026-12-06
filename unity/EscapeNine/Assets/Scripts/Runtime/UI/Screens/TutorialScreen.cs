@@ -172,27 +172,27 @@ namespace EscapeNine.Runtime.UI
                 //    2026-12-06 Swift の「上下左右」の文と 4 マスの光り方にそろえた。本番も 4 方向しか動けないため)
                 new PageDef
                 {
-                    Title = "動きを覚える",
-                    Subtitle = "光っている上下左右のマスをタップして移動する",
-                    Caption = "光るマス = 移動できるマス",
+                    Title = Loc.T("動きを覚える"),
+                    Subtitle = Loc.T("光っている上下左右のマスをタップして移動する"),
+                    Caption = Loc.T("光るマス = 移動できるマス"),
                     PlayerPos = 5,
                     Highlighted = Adjacent4(5),
                 },
                 // 2. ビート — Swift 正本に該当ページなし (ターン制カウントダウンは game-spec.md 準拠の新規文言)
                 new PageDef
                 {
-                    Title = "リズムに乗る",
-                    Subtitle = "カウントダウンに合わせて移動先をタップ。間に合わないと時間切れでゲームオーバー",
-                    Caption = countdownText + " → 移動!",
+                    Title = Loc.T("リズムに乗る"),
+                    Subtitle = Loc.T("カウントダウンに合わせて移動先をタップ。間に合わないと時間切れでゲームオーバー"),
+                    Caption = Loc.F("%@ → 移動!", countdownText),
                     PlayerPos = 5,
                     Highlighted = Adjacent4(5),
                 },
                 // 3. 鬼 — Swift: OnboardingTutorialView Step 2 (title/subtitle 一字一句移植)
                 new PageDef
                 {
-                    Title = "影を避ける",
-                    Subtitle = "鬼の隣接マスは危険圏。毎ターン 1 マスずつ近づいてくる",
-                    Caption = "赤いマス = 鬼の危険圏",
+                    Title = Loc.T("影を避ける"),
+                    Subtitle = Loc.T("鬼の隣接マスは危険圏。毎ターン 1 マスずつ近づいてくる"),
+                    Caption = Loc.T("赤いマス = 鬼の危険圏"),
                     PlayerPos = 1,
                     EnemyPos = 9,
                     Danger = Adjacent4(9),
@@ -200,8 +200,8 @@ namespace EscapeNine.Runtime.UI
                 // 4. スキル — Swift 正本に該当ページなし (Skill.cs の名前・説明文から生成)
                 new PageDef
                 {
-                    Title = "スキルで切り抜ける",
-                    Subtitle = skillList + "。" + GameConfig.SkillResetInterval + " 階層ごとに回数リセット",
+                    Title = Loc.T("スキルで切り抜ける"),
+                    Subtitle = Loc.F("%@。%lld 階層ごとに回数リセット", skillList, GameConfig.SkillResetInterval),
                     Caption = heroSkill.Name + ": " + heroSkill.Description,
                     PlayerPos = 4,
                     Highlighted = new HashSet<int> { 6 }, // ダッシュ (2 マス移動) の着地点
@@ -211,11 +211,10 @@ namespace EscapeNine.Runtime.UI
                 // 5. 特殊ルール — Swift 正本に該当ページなし (発動階層は GameConfig を典拠に生成)
                 new PageDef
                 {
-                    Title = "結界の異変",
-                    Subtitle = "階層 " + GameConfig.FogStartFloor + " からは霧、階層 "
-                        + GameConfig.DisappearStartFloor + " からはマス消失、階層 "
-                        + GameConfig.CombinedRulesStartFloor + " からは両方が発動する",
-                    Caption = "? = 霧で見えない / 黒いマス = 消失 (入ると即アウト)",
+                    Title = Loc.T("結界の異変"),
+                    Subtitle = Loc.F("階層 %lld からは霧、階層 %lld からはマス消失、階層 %lld からは両方が発動する",
+                        GameConfig.FogStartFloor, GameConfig.DisappearStartFloor, GameConfig.CombinedRulesStartFloor),
+                    Caption = Loc.T("? = 霧で見えない / 黒いマス = 消失 (入ると即アウト)"),
                     PlayerPos = 5,
                     FogCells = new HashSet<int> { 1, 3, 7 },
                     DisappearedPos = 9,
@@ -224,10 +223,10 @@ namespace EscapeNine.Runtime.UI
                 //          + Caption は TutorialOverlayView 3 ページ目「逃げ切れ」の説明文を一字一句移植
                 new PageDef
                 {
-                    Title = "階層クリア",
-                    Subtitle = "周囲のマスをタップして " + TutorialConstants.TutorialClearTurns
-                        + " ターン逃げ切ろう。本当の旅が始まる",
-                    Caption = "影に捕まらないよう、何階まで逃げ切れるか挑戦しましょう",
+                    Title = Loc.T("階層クリア"),
+                    Subtitle = Loc.F("周囲のマスをタップして %lld ターン逃げ切ろう。本当の旅が始まる",
+                        TutorialConstants.TutorialClearTurns),
+                    Caption = Loc.T("影に捕まらないよう、何階まで逃げ切れるか挑戦しましょう"),
                     Playable = true,
                 },
             };
@@ -325,7 +324,7 @@ namespace EscapeNine.Runtime.UI
         {
             // 前へ (Swift 正本には無いが、6 ページ構成の読み返し用にタスク要件で追加)。
             // HD-2D (2026-07-07): Home のサブボタンと同じ質感に統一。
-            var prev = UIFactory.SecondaryButton(parent, "PrevButton", "前へ", 0.28f, 0.115f, 0.42f, 0.06f,
+            var prev = UIFactory.SecondaryButton(parent, "PrevButton", Loc.T("前へ"), 0.28f, 0.115f, 0.42f, 0.06f,
                 OnPrevTapped, 54);
             // HD-2D (2026-07-07): SecondaryButton は内側の Button を返すため、SetActive(false) を
             // そのまま Button に対して行うと Card (影+パネル) だけが実体なく浮いて残ってしまう。
@@ -335,7 +334,7 @@ namespace EscapeNine.Runtime.UI
             // 次へ / はじめる (Swift: nextButton = accent 背景 + background 色文字)。ShowPage() が
             // 有効/無効で色を動的に塗り替えるため (_nextButtonImage.color 参照)、塗りを固定する
             // SecondaryButton ではなく ElevatedButton (Card 化のみ) を使う。
-            _nextButton = UIFactory.ElevatedButton(parent, "NextButton", "次へ", 54,
+            _nextButton = UIFactory.ElevatedButton(parent, "NextButton", Loc.T("次へ"), 54,
                 UITheme.Accent, UITheme.Background, 0.72f, 0.115f, 0.42f, 0.06f, OnNextTapped);
             UIFactory.EmbossTrim(_nextButton.transform, "NextEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
             _nextButtonImage = _nextButton.GetComponent<Image>();
@@ -400,7 +399,7 @@ namespace EscapeNine.Runtime.UI
             bool isLast = _currentPage == _pages.Length - 1;
             bool disabled = isLast && !_hasCleared;
 
-            if (_nextButtonLabel != null) _nextButtonLabel.text = isLast ? "はじめる" : "次へ";
+            if (_nextButtonLabel != null) _nextButtonLabel.text = isLast ? Loc.T("はじめる") : Loc.T("次へ");
             _nextButton.interactable = !disabled;
             if (_nextButtonImage != null)
             {
@@ -413,7 +412,7 @@ namespace EscapeNine.Runtime.UI
                 bool showHint = isLast && disabled;
                 if (showHint)
                 {
-                    _nextButtonHintLabel.text = "ミニ盤面で" + TutorialConstants.TutorialClearTurns + "ターン逃げ切ると解放";
+                    _nextButtonHintLabel.text = Loc.F("ミニ盤面で%lldターン逃げ切ると解放", TutorialConstants.TutorialClearTurns);
                 }
                 _nextButtonHintLabel.gameObject.SetActive(showHint);
             }
@@ -592,8 +591,8 @@ namespace EscapeNine.Runtime.UI
         private void UpdateTurnCounter()
         {
             int shown = Mathf.Min(_turnsCompleted, TutorialConstants.TutorialClearTurns);
-            string text = "ターン " + shown + " / " + TutorialConstants.TutorialClearTurns;
-            if (_hasCleared) text += "  クリア!";
+            string text = Loc.F("ターン %lld / %lld", shown, TutorialConstants.TutorialClearTurns);
+            if (_hasCleared) text += "  " + Loc.T("クリア!");
             _turnCounterLabel.text = text;
         }
 

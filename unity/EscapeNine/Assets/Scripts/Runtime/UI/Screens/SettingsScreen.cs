@@ -130,10 +130,10 @@ namespace EscapeNine.Runtime.UI
         private void BuildHeader(RectTransform parent)
         {
             // HD-2D (2026-07-07): Home のサブボタンと同じ質感に統一。
-            UIFactory.SecondaryButton(parent, "BackButton", "← 戻る", 0.12f, 0.955f, 0.18f, 0.045f,
+            UIFactory.SecondaryButton(parent, "BackButton", "← " + Loc.T("戻る"), 0.12f, 0.955f, 0.18f, 0.045f,
                 OnBackTapped, 36);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "設定", 64, UITheme.TextColor,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("設定"), 64, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.955f, 0.5f, 0.05f);
         }
@@ -167,14 +167,14 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildPlayerInfoCard()
         {
-            var card = AddCard("PlayerInfoCard", "冒険者情報", 0.17f);
+            var card = AddCard("PlayerInfoCard", Loc.T("冒険者情報"), 0.17f);
 
-            CreateRowCaption(card, "FloorCaption", "最高到達階層", 0.58f);
+            CreateRowCaption(card, "FloorCaption", Loc.T("最高到達階層"), 0.58f);
             _floorValueLabel = CreateRowValue(card, "FloorValue", "0", 0.58f, UITheme.Available);
 
             CreateDivider(card, 0.40f);
 
-            CreateRowCaption(card, "CharacterCaption", "選択キャラクター", 0.22f);
+            CreateRowCaption(card, "CharacterCaption", Loc.T("選択キャラクター"), 0.22f);
             _characterValueLabel = CreateRowValue(card, "CharacterValue", "", 0.22f, UITheme.GoldText);
         }
 
@@ -182,12 +182,12 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildGameplayCard()
         {
-            var card = AddCard("GameplayCard", "ゲームプレイ", 0.34f);
+            var card = AddCard("GameplayCard", Loc.T("ゲームプレイ"), 0.34f);
 
             // ワンタップリトライ (Swift: @AppStorage "oneTapRetryEnabled")
             BuildToggleRow(card, "OneTap",
-                "ワンタップリトライ",
-                "Game Over 後、画面のどこをタップしても即再挑戦します",
+                Loc.T("ワンタップリトライ"),
+                Loc.T("Game Over 後、画面のどこをタップしても即再挑戦します"),
                 0.76f, ToggleOneTapRetry, out _oneTapBg, out _oneTapLabel);
 
             CreateDivider(card, 0.60f);
@@ -195,15 +195,15 @@ namespace EscapeNine.Runtime.UI
             // 触覚フィードバック (Swift: @AppStorage HapticsHelper.storageKey)
             // 実際の振動制御 (HapticsHelper 相当) は Phase 4/juice 送り。永続化フラグのみ先行移植。
             BuildToggleRow(card, "Haptics",
-                "触覚フィードバック",
-                "ビート・タップ・衝突時に振動します (振動実装は Phase 4)",
+                Loc.T("触覚フィードバック"),
+                Loc.T("ビート・タップ・衝突時に振動します (振動実装は Phase 4)"),
                 0.52f, ToggleHaptics, out _hapticsBg, out _hapticsLabel);
 
             CreateDivider(card, 0.36f);
 
             // AI 難易度 (Swift ではゲーム開始フローの選択。Unity ではタスク要件により設定へ集約。
             // HomeScreen の DangerZone (DEBUG) と同じく PlayerState.SelectedAILevel を正とする)
-            var caption = UIFactory.Label(card, "AiCaption", "AI難易度", 36,
+            var caption = UIFactory.Label(card, "AiCaption", Loc.T("AI難易度"), 36,
                 UITheme.GoldText, TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)caption.transform, 0.30f, 0.27f, 0.52f, 0.10f);
 
@@ -239,11 +239,11 @@ namespace EscapeNine.Runtime.UI
             // → 0.18 へ拡大。さらに W5 の演出品質セグメント追加で 0.30 へ拡大
             // (ContentHeightRatio も連動 +0.12)。行間は W1 の重なり監査ルール (両軸 8px 超で NG)
             // を意識し、トグル行・区切り線・品質行の間に余白を確保した配分にしている。
-            var card = AddCard("FxCard", "演出設定", 0.30f);
+            var card = AddCard("FxCard", Loc.T("演出設定"), 0.30f);
 
             BuildToggleRow(card, "ReduceMotion",
-                "視覚効果を減らす",
-                "パンチ・シェイク・破片・ビート脈動などの演出を抑えます",
+                Loc.T("視覚効果を減らす"),
+                Loc.T("パンチ・シェイク・破片・ビート脈動などの演出を抑えます"),
                 0.70f, ToggleReduceMotion, out _reduceMotionBg, out _reduceMotionLabel);
 
             CreateDivider(card, 0.44f);
@@ -251,14 +251,14 @@ namespace EscapeNine.Runtime.UI
             // 演出品質 (Phase 4.5 W5)。AI 難易度セグメントと同じ UI 様式 (BuildAiSegment 参照)。
             // 高=Bloomフル+パーティクル40 / 中=Bloom0.6倍+24 / 低=Bloomオフ+0 (適用表は StageQuality.cs)。
             // 反映は次のゲーム画面表示から (GameScreen.OnShow が StageQuality.Apply を呼ぶ)。
-            var caption = UIFactory.Label(card, "QualityCaption", "演出品質", 36,
+            var caption = UIFactory.Label(card, "QualityCaption", Loc.T("演出品質"), 36,
                 UITheme.GoldText, TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)caption.transform, 0.30f, 0.31f, 0.52f, 0.10f);
 
             _qualitySegments = new QualitySegment[3];
-            _qualitySegments[0] = BuildQualitySegment(card, "QualityHigh", "高", StageQualityTier.High, 0.21f);
-            _qualitySegments[1] = BuildQualitySegment(card, "QualityMedium", "中", StageQualityTier.Medium, 0.50f);
-            _qualitySegments[2] = BuildQualitySegment(card, "QualityLow", "低", StageQualityTier.Low, 0.79f);
+            _qualitySegments[0] = BuildQualitySegment(card, "QualityHigh", Loc.T("高"), StageQualityTier.High, 0.21f);
+            _qualitySegments[1] = BuildQualitySegment(card, "QualityMedium", Loc.T("中"), StageQualityTier.Medium, 0.50f);
+            _qualitySegments[2] = BuildQualitySegment(card, "QualityLow", Loc.T("低"), StageQualityTier.Low, 0.79f);
         }
 
         /// <summary>演出品質のセグメントボタン (BuildAiSegment と同一の見た目・配置様式)。</summary>
@@ -282,7 +282,7 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildSoundCard()
         {
-            var card = AddCard("SoundCard", "サウンド設定", 0.26f);
+            var card = AddCard("SoundCard", Loc.T("サウンド設定"), 0.26f);
 
             CreateRowCaption(card, "BgmCaption", "BGM", 0.70f);
             _bgmPercentLabel = CreateRowValue(card, "BgmPercent", "0%", 0.70f, UITheme.Available);
@@ -290,7 +290,7 @@ namespace EscapeNine.Runtime.UI
 
             CreateDivider(card, 0.44f);
 
-            CreateRowCaption(card, "SfxCaption", "効果音", 0.34f);
+            CreateRowCaption(card, "SfxCaption", Loc.T("効果音"), 0.34f);
             _sfxPercentLabel = CreateRowValue(card, "SfxPercent", "0%", 0.34f, UITheme.Available);
             _sfxSlider = BuildVolumeSlider(card, "SfxSlider", 0.19f, OnSfxVolumeChanged);
         }
@@ -299,9 +299,9 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildTutorialCard()
         {
-            var card = AddCard("TutorialCard", "チュートリアル", 0.14f);
+            var card = AddCard("TutorialCard", Loc.T("チュートリアル"), 0.14f);
 
-            var btn = UIFactory.TextButton(card, "ShowTutorialButton", "チュートリアルをもう一度見る", 38,
+            var btn = UIFactory.TextButton(card, "ShowTutorialButton", Loc.T("チュートリアルをもう一度見る"), 38,
                 UITheme.Main, UITheme.Background, () =>
                 {
                     App.I.Audio.PlaySfx("button_tap");
@@ -317,7 +317,7 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildAboutCard()
         {
-            var card = AddCard("AboutCard", "アプリについて", 0.32f);
+            var card = AddCard("AboutCard", Loc.T("アプリについて"), 0.32f);
 
             var appName = UIFactory.Label(card, "AppName", "Escape Nine: Endless", 38,
                 UITheme.GoldText, TextAnchor.MiddleLeft);
@@ -326,7 +326,7 @@ namespace EscapeNine.Runtime.UI
 
             // Swift は "バージョン 1.0.0" 固定文字列だった。Unity では Application.version
             // (PlayerSettings の bundleVersion) を表示して二重管理をなくす。
-            var version = UIFactory.Label(card, "VersionLabel", "バージョン " + Application.version, 30,
+            var version = UIFactory.Label(card, "VersionLabel", Loc.F("バージョン %@", Application.version), 30,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)version.transform, 0.5f, 0.675f, 0.88f, 0.08f); // AppName 0.76 化に連動
 
@@ -334,7 +334,7 @@ namespace EscapeNine.Runtime.UI
             // 高さ 0.08) との行間が詰まっていた。VersionLabel 側は AppName との間隔がこれ以上
             // 詰められないため、DescLabel だけを下げて余白を確保する。
             var desc = UIFactory.Label(card, "DescLabel",
-                "リズムに合わせてダンジョンを攻略する\nエンドレスチャレンジゲーム", 30,
+                Loc.T("リズムに合わせてダンジョンを攻略する\nエンドレスチャレンジゲーム"), 30,
                 UITheme.WithAlpha(UITheme.TextColor, 0.8f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)desc.transform, 0.5f, 0.55f, 0.88f, 0.16f);
 
@@ -342,12 +342,12 @@ namespace EscapeNine.Runtime.UI
 
             // HD-2D (2026-07-07): 塗りをカード背景から浮くよう ButtonFill に変更 + EmbossTrim
             // (カード内部のため Card 二重掛けはしない。Home サブボタンと同じ根本原因の修正)。
-            var privacy = UIFactory.TextButton(card, "PrivacyButton", "プライバシーポリシー", 34,
+            var privacy = UIFactory.TextButton(card, "PrivacyButton", Loc.T("プライバシーポリシー"), 34,
                 UITheme.ButtonFill, UITheme.TextColor, () => OpenUrl(PrivacyPolicyUrl));
             UIFactory.Place((RectTransform)privacy.transform, 0.5f, 0.35f, 0.88f, 0.14f);
             UIFactory.EmbossTrim(privacy.transform, "PrivacyEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
 
-            var support = UIFactory.TextButton(card, "SupportButton", "サポート (GitHub)", 34,
+            var support = UIFactory.TextButton(card, "SupportButton", Loc.T("サポート (GitHub)"), 34,
                 UITheme.ButtonFill, UITheme.TextColor, () => OpenUrl(SupportUrl));
             UIFactory.Place((RectTransform)support.transform, 0.5f, 0.16f, 0.88f, 0.14f);
             UIFactory.EmbossTrim(support.transform, "SupportEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
@@ -363,26 +363,26 @@ namespace EscapeNine.Runtime.UI
 
         private void BuildPurchaseCard()
         {
-            var card = AddCard("PurchaseCard", "課金設定", 0.26f);
+            var card = AddCard("PurchaseCard", Loc.T("課金設定"), 0.26f);
 
-            var adTitle = UIFactory.Label(card, "AdRemoveTitle", "広告削除", 36,
+            var adTitle = UIFactory.Label(card, "AdRemoveTitle", Loc.T("広告削除"), 36,
                 UITheme.GoldText, TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)adTitle.transform, 0.30f, 0.68f, 0.52f, 0.12f);
 
-            var adDesc = UIFactory.Label(card, "AdRemoveDesc", "すべての広告を非表示にします", 28,
+            var adDesc = UIFactory.Label(card, "AdRemoveDesc", Loc.T("すべての広告を非表示にします"), 28,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)adDesc.transform, 0.32f, 0.57f, 0.56f, 0.10f);
 
             // 購入済みバッジ (Swift: purchaseManager.isAdRemoved のとき表示)
             var badge = UIFactory.Panel(card, "AdPurchasedBadge", UITheme.WithAlpha(UITheme.Available, 0.2f));
             UIFactory.Place(badge, 0.84f, 0.63f, 0.24f, 0.16f);
-            var badgeLabel = UIFactory.Label(badge, "Label", "購入済み", 30, UITheme.Available);
+            var badgeLabel = UIFactory.Label(badge, "Label", Loc.T("購入済み"), 30, UITheme.Available);
             UIFactory.Place((RectTransform)badgeLabel.transform, 0.5f, 0.5f, 1f, 1f);
             _adPurchasedBadge = badge.gameObject;
 
             // 購入ボタン。Swift は StoreKit から取得した実価格 (adRemovalPrice) を表示するが、
             // 価格のハードコードは誤表示リスクがあるため IAP 導入 (Phase 3) まで「購入する」表記。
-            var buy = UIFactory.TextButton(card, "AdBuyButton", "購入する", 32,
+            var buy = UIFactory.TextButton(card, "AdBuyButton", Loc.T("購入する"), 32,
                 UITheme.Available, UITheme.Background, OnBuyAdRemovalTapped);
             UIFactory.Place((RectTransform)buy.transform, 0.84f, 0.63f, 0.24f, 0.16f);
             UIFactory.EmbossTrim(buy.transform, "AdBuyEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
@@ -391,7 +391,7 @@ namespace EscapeNine.Runtime.UI
             CreateDivider(card, 0.46f);
 
             // HD-2D (2026-07-07): 塗りを ButtonFill に (カード内部のため Card 二重掛けはしない)。
-            var restore = UIFactory.TextButton(card, "RestoreButton", "購入を復元", 34,
+            var restore = UIFactory.TextButton(card, "RestoreButton", Loc.T("購入を復元"), 34,
                 UITheme.ButtonFill, UITheme.TextColor, OnRestorePurchasesTapped);
             UIFactory.Place((RectTransform)restore.transform, 0.5f, 0.30f, 0.88f, 0.18f);
             UIFactory.EmbossTrim(restore.transform, "RestoreEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
@@ -414,11 +414,11 @@ namespace EscapeNine.Runtime.UI
                 if (success)
                 {
                     RefreshDynamic();
-                    _purchaseStatusLabel.text = "(デバッグ) 購入処理を完了しました";
+                    _purchaseStatusLabel.text = Loc.T("(デバッグ) 購入処理を完了しました");
                 }
                 else
                 {
-                    _purchaseStatusLabel.text = "課金は Phase 3 (IAP 導入) で対応予定です";
+                    _purchaseStatusLabel.text = Loc.T("課金は Phase 3 (IAP 導入) で対応予定です");
                 }
             });
         }
@@ -433,7 +433,7 @@ namespace EscapeNine.Runtime.UI
             App.I.Iap.Restore(() =>
             {
                 RefreshDynamic();
-                _purchaseStatusLabel.text = "購入の復元は Phase 3 (IAP 導入) で対応予定です";
+                _purchaseStatusLabel.text = Loc.T("購入の復元は Phase 3 (IAP 導入) で対応予定です");
             });
         }
 

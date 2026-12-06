@@ -137,10 +137,10 @@ namespace EscapeNine.Runtime.UI
         private void BuildHeader(RectTransform parent)
         {
             // HD-2D (2026-07-07): Home のサブボタンと同じ質感に統一。
-            UIFactory.SecondaryButton(parent, "BackButton", "← 戻る", 0.12f, 0.955f, 0.18f, 0.045f,
+            UIFactory.SecondaryButton(parent, "BackButton", "← " + Loc.T("戻る"), 0.12f, 0.955f, 0.18f, 0.045f,
                 OnBackTapped, 36);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "ランキング", 64, UITheme.TextColor,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("ランキング"), 64, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.955f, 0.5f, 0.05f);
         }
@@ -162,7 +162,7 @@ namespace EscapeNine.Runtime.UI
             UIFactory.Place(card, 0.5f, 0.855f, 0.92f, 0.13f);
             UIFactory.BorderTrim(card, "MyRecordCardBorder", UITheme.Available, 0.5f);
 
-            var caption = UIFactory.Label(card, "Caption", "あなたの記録", 32,
+            var caption = UIFactory.Label(card, "Caption", Loc.T("あなたの記録"), 32,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f));
             UIFactory.Place((RectTransform)caption.transform, 0.5f, 0.80f, 0.8f, 0.24f);
 
@@ -170,7 +170,7 @@ namespace EscapeNine.Runtime.UI
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_myRecordLabel.transform, 0.5f, 0.47f, 0.8f, 0.42f);
 
-            var unit = UIFactory.Label(card, "Unit", "階層", 32,
+            var unit = UIFactory.Label(card, "Unit", Loc.T("階層"), 32,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f));
             UIFactory.Place((RectTransform)unit.transform, 0.5f, 0.15f, 0.8f, 0.22f);
         }
@@ -183,13 +183,13 @@ namespace EscapeNine.Runtime.UI
             // 塗り替える (ApplyTabVisual) ため、塗りを ButtonFill 固定にする SecondaryButton ではなく
             // ElevatedButton (色を渡せる版) を使う。TextButton 自身の Image は Card ラップの有無に
             // 関わらず返り値の Button 直下にあるため、GetComponent<Image>() での動的着色は維持される。
-            var local = UIFactory.ElevatedButton(parent, "TabLocal", "プレイ履歴", 36,
+            var local = UIFactory.ElevatedButton(parent, "TabLocal", Loc.T("プレイ履歴"), 36,
                 UITheme.Background, UITheme.TextColor, 0.29f, 0.765f, 0.42f, 0.045f, () => SelectTab(Tab.Local));
             UIFactory.EmbossTrim(local.transform, "TabLocalEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
             _tabLocalBg = local.GetComponent<Image>();
             _tabLocalLabel = local.GetComponentInChildren<TextMeshProUGUI>();
 
-            var cloud = UIFactory.ElevatedButton(parent, "TabCloud", "クラウド", 36,
+            var cloud = UIFactory.ElevatedButton(parent, "TabCloud", Loc.T("クラウド"), 36,
                 UITheme.Background, UITheme.TextColor, 0.71f, 0.765f, 0.42f, 0.045f, () => SelectTab(Tab.Cloud));
             UIFactory.EmbossTrim(cloud.transform, "TabCloudEmboss", UITheme.ButtonHighlightLine, UITheme.Accent);
             _tabCloudBg = cloud.GetComponent<Image>();
@@ -217,10 +217,10 @@ namespace EscapeNine.Runtime.UI
             // 空状態 (Swift: "まだランキングがありません")
             var empty = UIFactory.Panel(parent, "EmptyPanel");
             UIFactory.Place(empty, 0.5f, 0.365f, 1f, 0.73f);
-            var emptyTitle = UIFactory.Label(empty, "Title", "まだランキングがありません", 40,
+            var emptyTitle = UIFactory.Label(empty, "Title", Loc.T("まだランキングがありません"), 40,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f));
             UIFactory.Place((RectTransform)emptyTitle.transform, 0.5f, 0.56f, 0.9f, 0.10f);
-            var emptyCaption = UIFactory.Label(empty, "Caption", "冒険を始めて記録を残そう", 30,
+            var emptyCaption = UIFactory.Label(empty, "Caption", Loc.T("冒険を始めて記録を残そう"), 30,
                 UITheme.WithAlpha(UITheme.TextColor, 0.5f));
             UIFactory.Place((RectTransform)emptyCaption.transform, 0.5f, 0.47f, 0.9f, 0.08f);
             _emptyPanel = empty.gameObject;
@@ -229,10 +229,10 @@ namespace EscapeNine.Runtime.UI
             // (取得成功時、および取得失敗でもローカル記録があるときはスクロールリストを使うため非表示になる)。
             var cloud = UIFactory.Panel(parent, "CloudPanel");
             UIFactory.Place(cloud, 0.5f, 0.365f, 1f, 0.73f);
-            var cloudTitle = UIFactory.Label(cloud, "Title", "読み込み中...", 40,
+            var cloudTitle = UIFactory.Label(cloud, "Title", Loc.T("読み込み中..."), 40,
                 UITheme.WithAlpha(UITheme.TextColor, 0.8f));
             UIFactory.Place((RectTransform)cloudTitle.transform, 0.5f, 0.56f, 0.9f, 0.10f);
-            var cloudCaption = UIFactory.Label(cloud, "Caption", "世界ランキングを取得しています", 30,
+            var cloudCaption = UIFactory.Label(cloud, "Caption", Loc.T("世界ランキングを取得しています"), 30,
                 UITheme.WithAlpha(UITheme.TextColor, 0.5f));
             UIFactory.Place((RectTransform)cloudCaption.transform, 0.5f, 0.43f, 0.9f, 0.14f);
             _cloudPanel = cloud.gameObject;
@@ -295,8 +295,8 @@ namespace EscapeNine.Runtime.UI
                     _scrollRoot.SetActive(false);
                     _emptyPanel.SetActive(false);
                     _cloudPanel.SetActive(true);
-                    if (_cloudTitleLabel != null) _cloudTitleLabel.text = "読み込み中...";
-                    if (_cloudCaptionLabel != null) _cloudCaptionLabel.text = "世界ランキングを取得しています";
+                    if (_cloudTitleLabel != null) _cloudTitleLabel.text = Loc.T("読み込み中...");
+                    if (_cloudCaptionLabel != null) _cloudCaptionLabel.text = Loc.T("世界ランキングを取得しています");
                     break;
 
                 case CloudState.Success:
@@ -322,8 +322,8 @@ namespace EscapeNine.Runtime.UI
                         _scrollRoot.SetActive(false);
                         _emptyPanel.SetActive(false);
                         _cloudPanel.SetActive(true);
-                        if (_cloudTitleLabel != null) _cloudTitleLabel.text = "世界ランキングを取得できませんでした";
-                        if (_cloudCaptionLabel != null) _cloudCaptionLabel.text = "ネットワーク接続を確認してください";
+                        if (_cloudTitleLabel != null) _cloudTitleLabel.text = Loc.T("世界ランキングを取得できませんでした");
+                        if (_cloudCaptionLabel != null) _cloudCaptionLabel.text = Loc.T("ネットワーク接続を確認してください");
                     }
                     else
                     {
@@ -340,7 +340,7 @@ namespace EscapeNine.Runtime.UI
         private void UpdateCloudTabLabel()
         {
             if (_tabCloudLabel == null) return;
-            _tabCloudLabel.text = _cloudState == CloudState.Failed ? "クラウド(オフライン)" : "クラウド";
+            _tabCloudLabel.text = _cloudState == CloudState.Failed ? Loc.T("クラウド(オフライン)") : Loc.T("クラウド");
         }
 
         private static void ApplyTabVisual(Image bg, TextMeshProUGUI label, bool selected)
@@ -400,7 +400,7 @@ namespace EscapeNine.Runtime.UI
             // 使用キャラ + プレイヤー名 (Swift は絵文字 + 名前。legacy Text は絵文字グリフを
             // 描画できないため、キャラの日本語名に置き換える = 意図的差分)
             var name = UIFactory.Label(row, "Name",
-                CharacterDisplayName(entry.characterType) + "  " + entry.playerName, 36,
+                CharacterDisplayName(entry.characterType) + "  " + LocalPlayerName(entry.playerName), 36,
                 UITheme.TextColor, TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)name.transform, 0.45f, 0.66f, 0.52f, 0.46f);
 
@@ -410,7 +410,7 @@ namespace EscapeNine.Runtime.UI
             UIFactory.Place((RectTransform)date.transform, 0.45f, 0.25f, 0.52f, 0.36f);
 
             // 到達階層 (Swift: "\(entry.floor)階" textSecondary)
-            var floor = UIFactory.Label(row, "Floor", entry.floor + "階", 44, UITheme.GoldText,
+            var floor = UIFactory.Label(row, "Floor", Loc.F("%lld階", entry.floor), 44, UITheme.GoldText,
                 TextAnchor.MiddleRight, FontStyle.Bold);
             UIFactory.Place((RectTransform)floor.transform, 0.86f, 0.5f, 0.24f, 0.9f);
         }
@@ -459,7 +459,7 @@ namespace EscapeNine.Runtime.UI
                 entry.IsMe ? UITheme.GoldText : UITheme.TextColor, TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)name.transform, 0.45f, 0.5f, 0.52f, 0.9f);
 
-            var floor = UIFactory.Label(row, "Floor", entry.Floor + "階", 44, UITheme.GoldText,
+            var floor = UIFactory.Label(row, "Floor", Loc.F("%lld階", entry.Floor), 44, UITheme.GoldText,
                 TextAnchor.MiddleRight, FontStyle.Bold);
             UIFactory.Place((RectTransform)floor.transform, 0.86f, 0.5f, 0.24f, 0.9f);
         }
@@ -475,6 +475,15 @@ namespace EscapeNine.Runtime.UI
             }
         }
 
+        /// <summary>
+        /// プレイ履歴の名前。保存されているのは日本語の固定名「あなた」(RankingStore.SubmitScore) なので、
+        /// 表示するときに今の言語へ引き直す (Swift は保存時に訳すが、言語を変えた後の古い記録も訳せるよう表示時にした)。
+        /// </summary>
+        private static string LocalPlayerName(string stored)
+        {
+            return stored == RankingStore.LocalPlayerName ? Loc.T(RankingStore.LocalPlayerName) : stored;
+        }
+
         /// <summary>rawValue ("hero" 等) → 日本語キャラ名。未知の値は「冒険者」(Swift の default ⚔️ 相当)。</summary>
         private static string CharacterDisplayName(string raw)
         {
@@ -485,7 +494,7 @@ namespace EscapeNine.Runtime.UI
                 case "wizard": return CharacterType.Wizard.Name();
                 case "elf": return CharacterType.Elf.Name();
                 case "knight": return CharacterType.Knight.Name();
-                default: return "冒険者";
+                default: return Loc.T("冒険者");
             }
         }
 

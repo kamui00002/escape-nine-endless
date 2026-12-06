@@ -40,9 +40,11 @@ namespace EscapeNine.Core
         private static string BuildHeader(int floor, double elapsedSeconds, bool isVictory, int? dailyChallengeId)
         {
             string prefix = dailyChallengeId.HasValue ? $"Escape9 #{dailyChallengeId.Value}" : "Escape9";
-            string outcome = isVictory ? $"{floor}階クリア" : $"{floor}階で敗北";
             int seconds = (int)Math.Round(elapsedSeconds, MidpointRounding.AwayFromZero); // Swift: elapsedSeconds.rounded()
-            return $"{prefix} → {outcome} ({seconds}秒)";
+            // 語順が言語で変わるので、1 つの書式つきの文にして訳す (Swift 0ce1830 と同じキー)
+            return isVictory
+                ? Loc.F("%@ → %lld階クリア (%lld秒)", prefix, floor, seconds)
+                : Loc.F("%@ → %lld階で敗北 (%lld秒)", prefix, floor, seconds);
         }
 
         /// <summary>1-9 の position を 3x3 絵文字グリッドへ。Swift: buildGrid(playerPosition:enemyPosition:)</summary>

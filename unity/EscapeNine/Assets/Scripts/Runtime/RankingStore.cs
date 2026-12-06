@@ -47,6 +47,12 @@ namespace EscapeNine.Runtime
         private const int MaxEntries = 100;              // Swift: maxEntries
         private const string StorageKey = "localRankings"; // Swift: storageKey
 
+        /// <summary>
+        /// プレイ履歴に保存する名前 (日本語の固定名のまま保存する)。表示するときに RankingScreen が Loc で訳す。
+        /// Swift は保存時に訳すが、保存データに言語が混ざらないよう表示時にした (unity/PARITY_GAPS.md A)。
+        /// </summary>
+        public const string LocalPlayerName = "あなた";
+
         // JsonUtility はトップレベル配列を扱えないためラッパーで包む
         [Serializable]
         private sealed class RankingListWrapper
@@ -74,7 +80,7 @@ namespace EscapeNine.Runtime
             {
                 id = Guid.NewGuid().ToString(),
                 floor = floor,
-                playerName = "あなた", // Swift と同じ固定名 (オンライン表示名は Phase 3)
+                playerName = LocalPlayerName, // Swift と同じ固定名 (オンライン表示名は Phase 3)
                 characterType = characterType,
                 timestamp = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
             };

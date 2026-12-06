@@ -274,9 +274,9 @@ namespace EscapeNine.Runtime.UI
             // HD-2D (2026-07-06): 「戻る」「一時停止」に Card ミニクロームを付ける。旧実装は
             // UITheme.BackgroundSecondary の flat 塗りで、画面背景 (#2c1810) とほぼ同色になり
             // 「タップできるボタン」に見えない問題があった (Home のサブボタンと同じ根本原因)。
-            CreateHudButton(parent, "BackButton", "< 戻る", 38, 0.16f, 0.968f, 0.26f, 0.036f, HandleBackTapped);
+            CreateHudButton(parent, "BackButton", "< " + Loc.T("戻る"), 38, 0.16f, 0.968f, 0.26f, 0.036f, HandleBackTapped);
 
-            var pause = CreateHudButton(parent, "PauseButton", "一時停止", 38, 0.82f, 0.968f, 0.30f, 0.036f, HandlePauseTapped);
+            var pause = CreateHudButton(parent, "PauseButton", Loc.T("一時停止"), 38, 0.82f, 0.968f, 0.30f, 0.036f, HandlePauseTapped);
             _pauseButtonLabel = pause.GetComponentInChildren<TextMeshProUGUI>();
 
             // Phase 5a: 所持レリック数カウンタ。Back(cx=0.16,w=0.26)/Pause(cx=0.82,w=0.30) の間の
@@ -337,7 +337,7 @@ namespace EscapeNine.Runtime.UI
             // cx は左右ラベルの箱が接触しないよう振り分け (2026-07-04 重なり監査で検出。
             // MiddleRight/MiddleLeft 揃えのため箱が接すると実際にグリフも接近する — fontSize は
             // 変えず幅配分だけ調整する)。
-            var turnCaption = UIFactory.Label(parent, "TurnCaption", "ターン", 32,
+            var turnCaption = UIFactory.Label(parent, "TurnCaption", Loc.T("ターン"), 32,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f), TextAnchor.MiddleRight);
             UIFactory.Place((RectTransform)turnCaption.transform, 0.375f, 0.676f, 0.22f, 0.024f);
             _turnValueLabel = UIFactory.Label(parent, "TurnValue", "0 / 5", 36, UITheme.Available,
@@ -451,7 +451,7 @@ namespace EscapeNine.Runtime.UI
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_floorClearFloorLabel.transform, 0.5f, 0.62f, 0.9f, 0.08f);
 
-            var clearLabel = UIFactory.Label(overlay, "ClearLabel", "クリア！", 64, UITheme.GoldText,
+            var clearLabel = UIFactory.Label(overlay, "ClearLabel", Loc.T("クリア！"), 64, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)clearLabel.transform, 0.5f, 0.545f, 0.8f, 0.05f);
 
@@ -462,7 +462,7 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.TextColor, 0.8f));
             UIFactory.Place((RectTransform)_floorClearNextLabel.transform, 0.5f, 0.465f, 0.8f, 0.035f);
 
-            var start = UIFactory.TextButton(overlay, "StartButton", "スタート", 54,
+            var start = UIFactory.TextButton(overlay, "StartButton", Loc.T("スタート"), 54,
                 UITheme.Main, UITheme.Background, HandleFloorClearStart);
             UIFactory.Place((RectTransform)start.transform, 0.5f, 0.375f, 0.5f, 0.06f);
             var startLabel = start.GetComponentInChildren<TextMeshProUGUI>();
@@ -488,16 +488,16 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.Background, 0.95f));
             _routeChoiceOverlay = overlay.gameObject;
 
-            var title = UIFactory.Label(overlay, "Title", "進む道を選べ", 56, UITheme.GoldText,
+            var title = UIFactory.Label(overlay, "Title", Loc.T("進む道を選べ"), 56, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.80f, 0.9f, 0.06f);
 
             BuildRouteCard(overlay, "SafeCard", 0.585f,
-                UITheme.Success, "1  安全なルート", "通常の階層をそのまま進む。堅実に。",
+                UITheme.Success, Loc.T("1  安全なルート"), Loc.T("通常の階層をそのまま進む。堅実に。"),
                 () => HandleRouteChosen(RouteChoice.Safe));
 
             BuildRouteCard(overlay, "AbyssCard", 0.375f,
-                UITheme.Warning, "2  深淵のルート", "敵が賢く・罠も早まるが、報酬に Rare 以上を確定。",
+                UITheme.Warning, Loc.T("2  深淵のルート"), Loc.T("敵が賢く・罠も早まるが、報酬に Rare 以上を確定。"),
                 () => HandleRouteChosen(RouteChoice.Abyss));
 
             _routeChoiceOverlay.SetActive(false);
@@ -544,18 +544,16 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.Background, 0.95f));
             _relicIntroOverlay = overlay.gameObject;
 
-            var title = UIFactory.Label(overlay, "Title", "レリックとは？", 56, UITheme.GoldText,
+            var title = UIFactory.Label(overlay, "Title", Loc.T("レリックとは？"), 56, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.68f, 0.9f, 0.06f);
 
             var body = UIFactory.Label(overlay, "Body",
-                "この冒険の間だけ効く強化。階層クリアごとに3枚から1枚選んで集めよう (最大4個)。\n"
-                    + "冒険が終わるとリセットされる。\n\n"
-                    + "例: 「マス消失の発生数-1」「霧の視界半径+1」",
+                Loc.T("この冒険の間だけ効く強化。階層クリアごとに3枚から1枚選んで集めよう (最大4個)。\n冒険が終わるとリセットされる。\n\n例: 「マス消失の発生数-1」「霧の視界半径+1」"),
                 38, UITheme.WithAlpha(UITheme.TextColor, 0.9f));
             UIFactory.Place((RectTransform)body.transform, 0.5f, 0.46f, 0.86f, 0.32f);
 
-            var ok = UIFactory.TextButton(overlay, "OkButton", "わかった", 54,
+            var ok = UIFactory.TextButton(overlay, "OkButton", Loc.T("わかった"), 54,
                 UITheme.Main, UITheme.Background, HandleRelicIntroAcknowledged);
             UIFactory.Place((RectTransform)ok.transform, 0.5f, 0.20f, 0.5f, 0.06f);
             var okLabel = ok.GetComponentInChildren<TextMeshProUGUI>();
@@ -580,7 +578,7 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.Background, 0.95f));
             _relicDraftOverlay = overlay.gameObject;
 
-            var title = UIFactory.Label(overlay, "Title", "レリックを選べ", 56, UITheme.GoldText,
+            var title = UIFactory.Label(overlay, "Title", Loc.T("レリックを選べ"), 56, UITheme.GoldText,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.82f, 0.9f, 0.06f);
 
@@ -656,7 +654,7 @@ namespace EscapeNine.Runtime.UI
             var bottom = UIFactory.ColorRect(toast, "LineBottom", UITheme.Success);
             UIFactory.Place((RectTransform)bottom.transform, 0.5f, 0f, 1f, 0.05f);
 
-            var label = UIFactory.Label(toast, "Label", "スキル回復！", 40, UITheme.TextColor,
+            var label = UIFactory.Label(toast, "Label", Loc.T("スキル回復！"), 40, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)label.transform, 0.5f, 0.5f, 1f, 1f);
 
@@ -671,15 +669,15 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.Background, 0.97f));
             _pregameOverlay = overlay.gameObject;
 
-            var ready = UIFactory.Label(overlay, "ReadyLabel", "準備はできましたか？", 56, UITheme.TextColor,
+            var ready = UIFactory.Label(overlay, "ReadyLabel", Loc.T("準備はできましたか？"), 56, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)ready.transform, 0.5f, 0.72f, 0.9f, 0.05f);
 
-            _pregameFloorLabel = UIFactory.Label(overlay, "FloorLabel", "1階層", 96, UITheme.Available,
+            _pregameFloorLabel = UIFactory.Label(overlay, "FloorLabel", Loc.F("%lld階層", 1), 96, UITheme.Available,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_pregameFloorLabel.transform, 0.5f, 0.65f, 0.9f, 0.07f);
 
-            var aiCaption = UIFactory.Label(overlay, "AiCaption", "鬼の強さを選ぶ", 38, UITheme.TextColor);
+            var aiCaption = UIFactory.Label(overlay, "AiCaption", Loc.T("鬼の強さを選ぶ"), 38, UITheme.TextColor);
             UIFactory.Place((RectTransform)aiCaption.transform, 0.5f, 0.545f, 0.8f, 0.03f);
 
             _aiButtonImages = new Image[SelectableAiLevels.Length];
@@ -704,13 +702,13 @@ namespace EscapeNine.Runtime.UI
                 _aiButtonLabels[i] = btn.GetComponentInChildren<TextMeshProUGUI>();
             }
 
-            var start = UIFactory.ElevatedButton(overlay, "StartButton", "冒険を始める", 56,
+            var start = UIFactory.ElevatedButton(overlay, "StartButton", Loc.T("冒険を始める"), 56,
                 UITheme.Main, UITheme.Background, 0.5f, 0.375f, 0.62f, 0.06f, HandlePregameStart);
             var startLabel = start.GetComponentInChildren<TextMeshProUGUI>();
             if (startLabel != null) startLabel.fontStyle = FontStyles.Bold;
             UIFactory.BorderTrim(start.transform, "StartButtonBorder", UITheme.GoldText, 0.7f);
 
-            UIFactory.SecondaryButton(overlay, "BackButton", "戻る", 0.5f, 0.295f, 0.62f, 0.05f,
+            UIFactory.SecondaryButton(overlay, "BackButton", Loc.T("戻る"), 0.5f, 0.295f, 0.62f, 0.05f,
                 HandlePregameBack, 48);
 
             _pregameOverlay.SetActive(false);
@@ -723,19 +721,19 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.Background, 0.95f));
             _pausedOverlay = overlay.gameObject;
 
-            var title = UIFactory.Label(overlay, "Title", "一時停止", 90, UITheme.TextColor,
+            var title = UIFactory.Label(overlay, "Title", Loc.T("一時停止"), 90, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.62f, 0.9f, 0.07f);
 
             // HD-2D (2026-07-07): 主要アクションは Home の Play ボタンと同じ Card+縁取りで主役感を、
             // 「終了」はサブボタンと同じ質感に統一する。
-            var resume = UIFactory.ElevatedButton(overlay, "ResumeButton", "再開", 54,
+            var resume = UIFactory.ElevatedButton(overlay, "ResumeButton", Loc.T("再開"), 54,
                 UITheme.Main, UITheme.Background, 0.5f, 0.50f, 0.50f, 0.06f, HandleResumeTapped);
             var resumeLabel = resume.GetComponentInChildren<TextMeshProUGUI>();
             if (resumeLabel != null) resumeLabel.fontStyle = FontStyles.Bold;
             UIFactory.BorderTrim(resume.transform, "ResumeButtonBorder", UITheme.GoldText, 0.7f);
 
-            UIFactory.SecondaryButton(overlay, "QuitButton", "終了", 0.5f, 0.42f, 0.55f, 0.055f,
+            UIFactory.SecondaryButton(overlay, "QuitButton", Loc.T("終了"), 0.5f, 0.42f, 0.55f, 0.055f,
                 HandleQuitTapped, 48);
 
             _pausedOverlay.SetActive(false);
@@ -775,7 +773,7 @@ namespace EscapeNine.Runtime.UI
             UIFactory.Place((RectTransform)_gameOverFace.transform, 0.5f, 0.66f, 0.55f, 0.22f);
             _gameOverFace.gameObject.SetActive(false);
 
-            _gameOverText = UIFactory.Label(overlay, "Text", "捕まった！", 90, UITheme.Warning,
+            _gameOverText = UIFactory.Label(overlay, "Text", Loc.T("捕まった！"), 90, UITheme.Warning,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)_gameOverText.transform, 0.5f, 0.50f, 0.9f, 0.07f);
 
@@ -788,7 +786,7 @@ namespace EscapeNine.Runtime.UI
             var overlay = UIFactory.Panel(transform, "BossOverlay", new Color(1f, 0f, 0f, 0.15f));
             _bossOverlay = overlay.gameObject;
 
-            var title = UIFactory.Label(overlay, "Title", "ボス出現！", 100, Color.red,
+            var title = UIFactory.Label(overlay, "Title", Loc.T("ボス出現！"), 100, Color.red,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.58f, 0.9f, 0.08f);
 
@@ -1071,7 +1069,7 @@ namespace EscapeNine.Runtime.UI
                 ? UITheme.WithAlpha(UITheme.Warning, 0.4f)
                 : new Color(0f, 0f, 0f, 0.7f);
             _gameOverIcon.color = caught ? UITheme.Warning : BeatIndicatorWidget.SwiftOrange;
-            _gameOverText.text = caught ? "捕まった！" : "時間切れ！";
+            _gameOverText.text = caught ? Loc.T("捕まった！") : Loc.T("時間切れ！");
             _gameOverText.color = caught ? UITheme.Warning : BeatIndicatorWidget.SwiftOrange;
 
             // 捕まった: 鬼がパクッと食べて、catchSmugDelaySeconds 後に得意顔になる (Swift: showCatchSmug)
@@ -1372,7 +1370,7 @@ namespace EscapeNine.Runtime.UI
             // Boss は SelectableAiLevels に含まれる正規の選択肢になったため、
             // 以前あった「選択肢外への強制ダウングレード」は行わない (Swift の allCases 挙動に合わせる)。
             _selectedAILevel = App.I.Player.SelectedAILevel;
-            _pregameFloorLabel.text = _pendingStartFloor + "階層";
+            _pregameFloorLabel.text = Loc.F("%lld階層", _pendingStartFloor);
             RefreshAiButtons();
             _pregameOverlay.SetActive(true);
         }
@@ -1428,8 +1426,8 @@ namespace EscapeNine.Runtime.UI
         {
             var session = App.I.Game.Session;
             if (session == null) return;
-            _floorClearFloorLabel.text = session.CurrentFloor + "階層";
-            _floorClearNextLabel.text = "次: " + (session.CurrentFloor + 1) + "階層";
+            _floorClearFloorLabel.text = Loc.F("%lld階層", session.CurrentFloor);
+            _floorClearNextLabel.text = Loc.F("次: %lld階層", session.CurrentFloor + 1);
 
             // RefreshAll は IsFloorClearPending の間 (次階層へ進むまで) 毎拍このメソッドを呼び直す。
             // 演出は「非表示 → 表示」に切り替わった瞬間だけ鳴らす (担当A juice)。
@@ -1511,11 +1509,11 @@ namespace EscapeNine.Runtime.UI
                 float inset = RelicRarityFrameInset(def.Rarity);
                 UIFactory.Place((RectTransform)_relicCardInnerImages[i].transform, 0.5f, 0.5f, inset, inset * 0.90f);
 
-                _relicCardNameLabels[i].text = def.Name;
+                _relicCardNameLabels[i].text = def.DisplayName;
                 _relicCardNameLabels[i].color = rarityColor;
                 _relicCardRarityLabels[i].text = RelicRarityLabelText(def.Rarity);
                 _relicCardRarityLabels[i].color = rarityColor;
-                _relicCardDescLabels[i].text = def.Description;
+                _relicCardDescLabels[i].text = def.DisplayDescription;
             }
 
             bool wasActive = _relicDraftOverlay.activeSelf;
@@ -1604,7 +1602,7 @@ namespace EscapeNine.Runtime.UI
         private void ShowBossWarning()
         {
             var session = App.I.Game.Session;
-            _bossFloorLabel.text = (session != null ? session.CurrentFloor : 0) + "階層";
+            _bossFloorLabel.text = Loc.F("%lld階層", session != null ? session.CurrentFloor : 0);
             _bossOverlay.SetActive(true);
             if (_bossHideRoutine != null) StopCoroutine(_bossHideRoutine);
             _bossHideRoutine = StartCoroutine(HideBossWarning());
@@ -1749,7 +1747,7 @@ namespace EscapeNine.Runtime.UI
             RefreshSkillButton(session);
             RefreshSpecialRule(session);
 
-            _pauseButtonLabel.text = session.Status == GameStatus.Paused ? "再開" : "一時停止";
+            _pauseButtonLabel.text = session.Status == GameStatus.Paused ? Loc.T("再開") : Loc.T("一時停止");
             _pausedOverlay.SetActive(session.Status == GameStatus.Paused);
 
             // 開始カウントダウン(3→2→1)中にポーズすると、全画面のカウントダウンオーバーレイ
@@ -1798,7 +1796,7 @@ namespace EscapeNine.Runtime.UI
             // 所持レリック簡易カウンタ (§6.3。一覧表示へのタップ導線は Phase 5b 送り)
             int relicCount = game.OwnedRelicIds.Count;
             _relicCountLabel.gameObject.SetActive(relicCount > 0);
-            if (relicCount > 0) _relicCountLabel.text = "遺物 " + relicCount;
+            if (relicCount > 0) _relicCountLabel.text = Loc.F("遺物 %lld", relicCount);
 
             RenderBoard(session);
 
@@ -1822,7 +1820,7 @@ namespace EscapeNine.Runtime.UI
             if (comboVisible)
             {
                 double multiplier = session.ScoreMultiplier;
-                _comboLabel.text = "×" + combo + " コンボ";
+                _comboLabel.text = Loc.F("×%lld コンボ", combo);
                 // Swift: 倍率発動中はコンボ文字が金色に昇格。担当A juice: さらに combo>=5 で警告色に昇格。
                 _comboLabel.color = combo >= GameConfig.ComboMultiplierThreshold2 ? UITheme.Warning
                     : multiplier > 1.0 ? UITheme.GoldText
@@ -1862,7 +1860,7 @@ namespace EscapeNine.Runtime.UI
                          || (type == SkillType.Shield && session.ShieldActive);
             int remaining = session.RemainingSkillUses;
 
-            _skillButtonLabel.text = session.Skill.Name + " (残り" + remaining + "回)" + (isActive ? "  ON" : "");
+            _skillButtonLabel.text = session.Skill.Name + " " + Loc.F("(残り%lld回)", remaining) + (isActive ? "  ON" : "");
             // Swift のグラデ 3 態 (発動中 / 使用可 / 使い切り) を単色近似 (グラデは Phase 4)
             _skillButtonImage.color = isActive ? UITheme.Success
                 : remaining > 0 ? UITheme.Available
@@ -1878,13 +1876,13 @@ namespace EscapeNine.Runtime.UI
             switch (rule)
             {
                 case SpecialRule.Fog:
-                    _specialRuleLabel.text = "霧の呪い: 視界が制限されています";
+                    _specialRuleLabel.text = Loc.T("霧の呪い: 視界が制限されています");
                     break;
                 case SpecialRule.Disappear:
-                    _specialRuleLabel.text = "崩壊の罠: 消失したマスに注意";
+                    _specialRuleLabel.text = Loc.T("崩壊の罠: 消失したマスに注意");
                     break;
                 case SpecialRule.FogDisappear:
-                    _specialRuleLabel.text = "霧の呪い + 崩壊の罠";
+                    _specialRuleLabel.text = Loc.T("霧の呪い + 崩壊の罠");
                     break;
             }
         }

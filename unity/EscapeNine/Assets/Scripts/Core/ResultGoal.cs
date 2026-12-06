@@ -1,6 +1,7 @@
 // ResultGoal.cs
 // Swift 正本: Views/Result/ResultView.swift の nextGoalText (ブランチ claude/sharp-sagan-ynlb48 のコミット 998fd33)。
 // リザルトに出す「次の目標」。表示文は Swift と同じ (ShareTextBuilder と同じく、純関数としてテストできるよう Core に置く)。
+// 文は Loc で訳す (英語対応、Swift 0ce1830 のキーと同じ)。
 
 using System.Linq;
 
@@ -16,12 +17,12 @@ namespace EscapeNine.Core
         {
             if (previousBest > floor)
             {
-                return "自己ベストまであと" + (previousBest - floor) + "階";
+                return Loc.F("自己ベストまであと%lld階", previousBest - floor);
             }
             int milestone = GameConfig.GoalMilestoneFloors.FirstOrDefault(m => m > floor);
             if (milestone > 0)
             {
-                return "次の目標: " + milestone + "階層";
+                return Loc.F("次の目標: %lld階層", milestone);
             }
             return null;
         }

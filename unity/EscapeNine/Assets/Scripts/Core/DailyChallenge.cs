@@ -42,17 +42,17 @@ namespace EscapeNine.Core
         public static ChallengeCondition StartFloor(int floor) =>
             new ChallengeCondition(ChallengeConditionKind.StartFloor, CharacterType.Hero, AILevel.Normal, floor);
 
-        /// <summary>表示文字列。Swift: ChallengeCondition.description</summary>
+        /// <summary>表示文字列。Swift: ChallengeCondition.description (Loc で訳す。保存には使わない)</summary>
         public string Description
         {
             get
             {
                 switch (Kind)
                 {
-                    case ChallengeConditionKind.CharacterLock: return $"{Character.Name()}で挑戦";
-                    case ChallengeConditionKind.NoSkillAllowed: return "スキル使用禁止";
-                    case ChallengeConditionKind.ForcedAI: return $"鬼の強さ固定: {AILevel.RawValue()}";
-                    case ChallengeConditionKind.StartFloor: return $"{Floor}階層スタート";
+                    case ChallengeConditionKind.CharacterLock: return Loc.F("%@で挑戦", Character.Name());
+                    case ChallengeConditionKind.NoSkillAllowed: return Loc.T("スキル使用禁止");
+                    case ChallengeConditionKind.ForcedAI: return Loc.F("鬼の強さ固定: %@", AILevel.RawValue());
+                    case ChallengeConditionKind.StartFloor: return Loc.F("%lld階層スタート", Floor);
                     default: return "";
                 }
             }
@@ -75,6 +75,6 @@ namespace EscapeNine.Core
             AchievedFloor = achievedFloor;
         }
 
-        public string DisplayTitle => $"デイリーチャレンジ {Date}";
+        public string DisplayTitle => Loc.F("デイリーチャレンジ %@", Date);
     }
 }

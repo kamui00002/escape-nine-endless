@@ -156,7 +156,7 @@ namespace EscapeNine.Runtime.UI
             UIFactory.Place(_bestBadge, 0.5f, 0.825f, 0.56f, 0.048f);
             AddBorder(_bestBadge, UITheme.WithAlpha(UITheme.Available, 0.6f), 0.010f, 0.06f);
             _bestBadgeImage = _bestBadge.GetComponent<Image>(); // Phase4 juice: NEW RECORD ループ内で Flash する対象
-            TextMeshProUGUI badgeLabel = UIFactory.Label(_bestBadge, "Label", "自己ベスト!", 48, UITheme.Available,
+            TextMeshProUGUI badgeLabel = UIFactory.Label(_bestBadge, "Label", Loc.T("自己ベスト!"), 48, UITheme.Available,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)badgeLabel.transform, 0.5f, 0.5f, 1f, 1f);
 
@@ -172,7 +172,7 @@ namespace EscapeNine.Runtime.UI
             AddBorder(card, UITheme.WithAlpha(UITheme.GridBorder, 0.5f), 0.008f, 0.012f); // GameCard のゴールド枠
             _statsCardRt = card; // Phase4 juice: タイトルより遅れて SlideIn する時差演出用
 
-            _floorCaptionLabel = UIFactory.Label(card, "FloorCaption", "到達階層",
+            _floorCaptionLabel = UIFactory.Label(card, "FloorCaption", Loc.T("到達階層"),
                 32, UITheme.WithAlpha(UITheme.TextColor, 0.7f));
 
             // Swift: AnimatedNumber (0.8 秒カウントアップ) + glow → 静的表示に簡略化 (Phase 4)
@@ -187,7 +187,7 @@ namespace EscapeNine.Runtime.UI
             _defeatBoard = new DefeatBoardWidget(card);
 
             // 「別のマスなら助かった」とき。助かったマスは盤面の緑のチェックで示す (Swift: flame アイコンは省略)
-            _nearMissLabel = UIFactory.Label(card, "NearMiss", "あと1マスで生存だった!",
+            _nearMissLabel = UIFactory.Label(card, "NearMiss", Loc.T("あと1マスで生存だった!"),
                 40, UITheme.Warning, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // 挑戦時間 (Swift: elapsedSeconds > 0 のときのみ。caption・textSecondary。stopwatch アイコンは省略)
@@ -206,7 +206,7 @@ namespace EscapeNine.Runtime.UI
             // ---- 巨大リトライボタン (Swift: buttonSection の主役、height 96 相当) ----
             // Swift は available→success の対角グラデーション + glow。単色 (中間色) に簡略化 (Phase 4)。
             Color retryBg = Color.Lerp(UITheme.Available, UITheme.Success, 0.5f);
-            Button retryButton = UIFactory.TextButton(safe, "RetryButton", "もう一回", 64,
+            Button retryButton = UIFactory.TextButton(safe, "RetryButton", Loc.T("もう一回"), 64,
                 retryBg, Color.white, TriggerRetry);
             var retryRt = (RectTransform)retryButton.transform;
             UIFactory.Place(retryRt, 0.5f, 0.30f, 0.88f, 0.11f);
@@ -221,18 +221,18 @@ namespace EscapeNine.Runtime.UI
 
             // ---- 補助ボタン (シェア / ホーム)。Swift: 横並び 2 分割・控えめトーン ----
             Color subBg = UITheme.WithAlpha(UITheme.TextColor, 0.08f);
-            Button shareButton = UIFactory.TextButton(safe, "ShareButton", "シェア", 36,
+            Button shareButton = UIFactory.TextButton(safe, "ShareButton", Loc.T("シェア"), 36,
                 subBg, UITheme.TextColor, HandleShare);
             UIFactory.Place((RectTransform)shareButton.transform, 0.275f, 0.21f, 0.42f, 0.055f);
 
-            Button homeButton = UIFactory.TextButton(safe, "HomeButton", "ホーム", 36,
+            Button homeButton = UIFactory.TextButton(safe, "HomeButton", Loc.T("ホーム"), 36,
                 subBg, UITheme.TextColor, HandleHome);
             UIFactory.Place((RectTransform)homeButton.transform, 0.725f, 0.21f, 0.42f, 0.055f);
 
             // ---- トースト (「コピーしました」。シェア = クリップボードコピーの Phase 2 簡略化に伴う通知) ----
             _toast = UIFactory.Panel(safe, "Toast", UITheme.WithAlpha(Color.black, 0.75f));
             UIFactory.Place(_toast, 0.5f, 0.115f, 0.5f, 0.045f);
-            _toastLabel = UIFactory.Label(_toast, "Label", "コピーしました", 32, UITheme.GoldText);
+            _toastLabel = UIFactory.Label(_toast, "Label", Loc.T("コピーしました"), 32, UITheme.GoldText);
             UIFactory.Place((RectTransform)_toastLabel.transform, 0.5f, 0.5f, 1f, 1f);
             _toast.gameObject.SetActive(false);
 
@@ -488,7 +488,7 @@ namespace EscapeNine.Runtime.UI
             {
                 // 自己ベストまでの残りは、カードの「次の目標」に出す (Swift 998fd33 と同じ。2026-12-06 オーナー判断で
                 // 旧 Unity 独自の「ベスト: N階（あとN階!）」= 超えるまでの階数 から揃えた)
-                _bestCaptionLabel.text = "ベスト: " + _data.PreviousBest + "階";
+                _bestCaptionLabel.text = Loc.F("ベスト: %lld階", _data.PreviousBest);
             }
 
             // 統計カード
@@ -499,8 +499,8 @@ namespace EscapeNine.Runtime.UI
             if (showReason)
             {
                 _defeatLabel.text = _data.Reason.Value == DefeatReason.CaughtByEnemy
-                    ? "敵に捕まった"
-                    : "時間切れ";
+                    ? Loc.T("敵に捕まった")
+                    : Loc.T("時間切れ");
             }
 
             // 負けた瞬間の盤面 (Swift: result == .lose, let snapshot = defeatSnapshot)
@@ -515,7 +515,7 @@ namespace EscapeNine.Runtime.UI
             {
                 // Swift: Int(elapsedSeconds.rounded()) = 四捨五入 (banker's rounding にしない)
                 int seconds = (int)Math.Round(_data.ElapsedSeconds, MidpointRounding.AwayFromZero);
-                _elapsedLabel.text = "今回の挑戦時間: " + seconds + "秒";
+                _elapsedLabel.text = Loc.F("今回の挑戦時間: %lld秒", seconds);
             }
 
             string goal = ResultGoal.NextGoalText(_data.Floor, _data.PreviousBest);
@@ -603,7 +603,7 @@ namespace EscapeNine.Runtime.UI
         {
             foreach (var achievement in achievements)
             {
-                _achievementPopupLabel.text = "実績解除！ " + achievement.Title() + "\n" + achievement.Description();
+                _achievementPopupLabel.text = Loc.T("実績解除！") + " " + achievement.Title() + "\n" + achievement.Description();
 
                 var rt = _achievementPopup;
                 rt.anchoredPosition = Vector2.zero; // 中断残留対策 (EntranceRoutine と同じ作法)
@@ -774,7 +774,7 @@ namespace EscapeNine.Runtime.UI
                 _data.EnemyPosition);
 
             GUIUtility.systemCopyBuffer = text;
-            ShowToast("コピーしました");
+            ShowToast(Loc.T("コピーしました"));
 
             // TODO(Phase 3/6): iOS ネイティブ共有シート (UIActivityViewController) の
             //                  ネイティブプラグイン連携に置き換える。

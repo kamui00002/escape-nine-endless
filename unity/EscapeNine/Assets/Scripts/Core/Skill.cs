@@ -1,5 +1,6 @@
 // Skill.cs
 // Swift 正本からの忠実移植: Models/Skill.swift
+// 名前と説明は Loc で引く (英語対応、Swift 0ce1830)
 
 namespace EscapeNine.Core
 {
@@ -7,21 +8,21 @@ namespace EscapeNine.Core
     {
         public static string Name(this SkillType type) => type switch
         {
-            SkillType.Dash => "ダッシュ",
-            SkillType.Diagonal => "斜め移動",
-            SkillType.Invisible => "透明化",
-            SkillType.Bind => "拘束",
-            SkillType.Shield => "盾ガード",
+            SkillType.Dash => Loc.T("ダッシュ"),
+            SkillType.Diagonal => Loc.T("斜め移動"),
+            SkillType.Invisible => Loc.T("透明化"),
+            SkillType.Bind => Loc.T("拘束"),
+            SkillType.Shield => Loc.T("盾ガード"),
             _ => ""
         };
 
         public static string Description(this SkillType type) => type switch
         {
-            SkillType.Dash => "2マス移動できる",
-            SkillType.Diagonal => "斜め方向に移動可能",
-            SkillType.Invisible => "鬼に当たっても無敵",
-            SkillType.Bind => $"鬼を{GameConfig.BindDurationTurns}ターン停止させる",
-            SkillType.Shield => "次の衝突を1回無効化する",
+            SkillType.Dash => Loc.T("2マス移動できる"),
+            SkillType.Diagonal => Loc.T("斜め方向に移動可能"),
+            SkillType.Invisible => Loc.T("鬼に当たっても無敵"),
+            SkillType.Bind => Loc.F("鬼を%lldターン停止させる", GameConfig.BindDurationTurns),
+            SkillType.Shield => Loc.T("次の衝突を1回無効化する"),
             _ => ""
         };
     }

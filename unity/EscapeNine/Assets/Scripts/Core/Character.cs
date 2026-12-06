@@ -1,5 +1,6 @@
 // Character.cs
 // Swift 正本からの忠実移植: Models/Character.swift
+// 名前とスキルの文は Loc で引く (英語対応、Swift 0ce1830)。GetCharacter は呼ばれるたびに作るので、言語が決まった後に引かれる
 
 namespace EscapeNine.Core
 {
@@ -7,11 +8,11 @@ namespace EscapeNine.Core
     {
         public static string Name(this CharacterType type) => type switch
         {
-            CharacterType.Hero => "勇者",
-            CharacterType.Thief => "盗賊",
-            CharacterType.Wizard => "魔法使い",
-            CharacterType.Elf => "エルフ",
-            CharacterType.Knight => "ナイト",
+            CharacterType.Hero => Loc.T("勇者"),
+            CharacterType.Thief => Loc.T("盗賊"),
+            CharacterType.Wizard => Loc.T("魔法使い"),
+            CharacterType.Elf => Loc.T("エルフ"),
+            CharacterType.Knight => Loc.T("ナイト"),
             _ => ""
         };
 
@@ -56,22 +57,22 @@ namespace EscapeNine.Core
             switch (type)
             {
                 case CharacterType.Hero:
-                    skill = new Skill(SkillType.Dash, "ダッシュ", "2マス移動できる", GameConfig.HeroSkillMaxUsage);
+                    skill = new Skill(SkillType.Dash, Loc.T("ダッシュ"), Loc.T("2マス移動できる"), GameConfig.HeroSkillMaxUsage);
                     break;
                 case CharacterType.Thief:
-                    skill = new Skill(SkillType.Diagonal, "斜め移動", "斜め方向に移動可能", GameConfig.ThiefSkillMaxUsage);
+                    skill = new Skill(SkillType.Diagonal, Loc.T("斜め移動"), Loc.T("斜め方向に移動可能"), GameConfig.ThiefSkillMaxUsage);
                     break;
                 case CharacterType.Wizard:
-                    skill = new Skill(SkillType.Invisible, "透明化", "鬼に当たっても無敵", GameConfig.WizardSkillMaxUsage);
+                    skill = new Skill(SkillType.Invisible, Loc.T("透明化"), Loc.T("鬼に当たっても無敵"), GameConfig.WizardSkillMaxUsage);
                     break;
                 case CharacterType.Elf:
-                    skill = new Skill(SkillType.Bind, "拘束", $"鬼を{GameConfig.BindDurationTurns}ターン停止させる", GameConfig.ElfSkillMaxUsage);
+                    skill = new Skill(SkillType.Bind, Loc.T("拘束"), Loc.F("鬼を%lldターン停止させる", GameConfig.BindDurationTurns), GameConfig.ElfSkillMaxUsage);
                     break;
                 case CharacterType.Knight:
-                    skill = new Skill(SkillType.Shield, "盾ガード", "次の衝突を1回無効化する", GameConfig.KnightSkillMaxUsage);
+                    skill = new Skill(SkillType.Shield, Loc.T("盾ガード"), Loc.T("次の衝突を1回無効化する"), GameConfig.KnightSkillMaxUsage);
                     break;
                 default:
-                    skill = new Skill(SkillType.Dash, "ダッシュ", "2マス移動できる", GameConfig.HeroSkillMaxUsage);
+                    skill = new Skill(SkillType.Dash, Loc.T("ダッシュ"), Loc.T("2マス移動できる"), GameConfig.HeroSkillMaxUsage);
                     break;
             }
 

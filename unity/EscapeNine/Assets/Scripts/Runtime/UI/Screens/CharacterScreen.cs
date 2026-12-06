@@ -113,10 +113,10 @@ namespace EscapeNine.Runtime.UI
             // 「キャラクター選択」は他画面より幅広 (0.6) のため、既定の cx=0.12/幅 0.18 だと
             // 右端 (0.21) がタイトル左端 (0.5-0.3=0.2) に食い込む。幅は変えず (テキスト折返し回避)
             // 位置だけ左へ振る。
-            UIFactory.SecondaryButton(parent, "BackButton", "< 戻る", 0.10f, 0.965f, 0.18f, 0.042f,
+            UIFactory.SecondaryButton(parent, "BackButton", "< " + Loc.T("戻る"), 0.10f, 0.965f, 0.18f, 0.042f,
                 OnBackTapped, 34);
 
-            var title = UIFactory.Label(parent, "TitleLabel", "キャラクター選択", 50, UITheme.TextColor,
+            var title = UIFactory.Label(parent, "TitleLabel", Loc.T("キャラクター選択"), 50, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)title.transform, 0.5f, 0.965f, 0.6f, 0.05f);
         }
@@ -207,14 +207,14 @@ namespace EscapeNine.Runtime.UI
 
             var badge = UIFactory.ColorRect(card, "SelectedBadge", UITheme.WithAlpha(UITheme.Available, 0.2f));
             UIFactory.Place((RectTransform)badge.transform, 0.53f, 0.92f, 0.18f, 0.07f);
-            var badgeLabel = UIFactory.Label(badge.transform, "Label", "選択中", 30, UITheme.Available);
+            var badgeLabel = UIFactory.Label(badge.transform, "Label", Loc.T("選択中"), 30, UITheme.Available);
             UIFactory.Place((RectTransform)badgeLabel.transform, 0.5f, 0.5f, 1f, 1f);
             w.SelectedBadge = badge.gameObject;
 
             if (!character.IsFree)
             {
                 // 有料キャラ表示は解放状態に依らず常時 (Swift と同じ)
-                var paid = UIFactory.Label(card, "PaidCaption", "有料キャラクター", 28, UITheme.Warning,
+                var paid = UIFactory.Label(card, "PaidCaption", Loc.T("有料キャラクター"), 28, UITheme.Warning,
                     TextAnchor.MiddleLeft);
                 UIFactory.Place((RectTransform)paid.transform, 0.22f, 0.84f, 0.36f, 0.06f);
             }
@@ -238,7 +238,7 @@ namespace EscapeNine.Runtime.UI
             // legacy Text で描画できないためテキスト「未解放」で代替)
             var lockOverlay = UIFactory.ColorRect(card, "LockOverlay", UITheme.WithAlpha(Color.black, 0.6f));
             UIFactory.Place((RectTransform)lockOverlay.transform, 0.5f, 0.63f, 0.30f, 0.27f);
-            var lockLabel = UIFactory.Label(lockOverlay.transform, "Label", "未解放", 36, UITheme.Warning,
+            var lockLabel = UIFactory.Label(lockOverlay.transform, "Label", Loc.T("未解放"), 36, UITheme.Warning,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place((RectTransform)lockLabel.transform, 0.5f, 0.5f, 1f, 1f);
             w.LockOverlay = lockOverlay.gameObject;
@@ -247,7 +247,7 @@ namespace EscapeNine.Runtime.UI
             var box = UIFactory.ColorRect(card, "SkillBox", UITheme.WithAlpha(UITheme.Background, 0.5f));
             UIFactory.Place((RectTransform)box.transform, 0.5f, 0.35f, 0.92f, 0.24f);
 
-            var skillName = UIFactory.Label(box.transform, "SkillName", $"スキル: {skill.Name}", 36,
+            var skillName = UIFactory.Label(box.transform, "SkillName", Loc.F("スキル: %@", skill.Name), 36,
                 UITheme.GoldText, TextAnchor.MiddleLeft); // Swift: textSecondary = GoldText
             UIFactory.Place((RectTransform)skillName.transform, 0.5f, 0.80f, 0.94f, 0.30f);
 
@@ -255,7 +255,7 @@ namespace EscapeNine.Runtime.UI
                 UITheme.WithAlpha(UITheme.TextColor, 0.8f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)skillDesc.transform, 0.5f, 0.50f, 0.94f, 0.30f);
 
-            var skillUsage = UIFactory.Label(box.transform, "SkillUsage", $"使用回数: {skill.MaxUsage}回", 28,
+            var skillUsage = UIFactory.Label(box.transform, "SkillUsage", Loc.F("使用回数: %lld回", skill.MaxUsage), 28,
                 UITheme.WithAlpha(UITheme.TextColor, 0.7f), TextAnchor.MiddleLeft);
             UIFactory.Place((RectTransform)skillUsage.transform, 0.5f, 0.20f, 0.94f, 0.30f);
 
@@ -374,14 +374,14 @@ namespace EscapeNine.Runtime.UI
                     if (!isUnlocked)
                     {
                         w.ThiefProgress.text =
-                            $"現在: {player.HighestFloor}階層 / 必要: {GameConfig.ThiefUnlockFloor}階層";
+                            Loc.F("現在: %lld階層 / 必要: %lld階層", player.HighestFloor, GameConfig.ThiefUnlockFloor);
                     }
                 }
 
                 // アクションボタンの 3 状態 (Swift: actionButton の @ViewBuilder 分岐)
                 if (isUnlocked)
                 {
-                    w.ActionLabel.text = isSelected ? "選択中" : "選択する";
+                    w.ActionLabel.text = isSelected ? Loc.T("選択中") : Loc.T("選択する");
                     w.ActionBg.color = isSelected ? UITheme.Main : UITheme.Background; // primary / secondary
                     w.ActionLabel.color = isSelected ? UITheme.Background : UITheme.TextColor;
                     w.ActionButton.interactable = true;
@@ -389,14 +389,14 @@ namespace EscapeNine.Runtime.UI
                 else if (w.Type == CharacterType.Thief)
                 {
                     // 解放階層は GameConfig を正とする (文言の「10」を複製しない)
-                    w.ActionLabel.text = $"{GameConfig.ThiefUnlockFloor}階層クリアで解放";
+                    w.ActionLabel.text = Loc.F("%lld階層クリアで解放", GameConfig.ThiefUnlockFloor);
                     w.ActionBg.color = UITheme.WithAlpha(UITheme.Warning, 0.6f);
                     w.ActionLabel.color = Color.white;
                     w.ActionButton.interactable = false; // Swift: .disabled(true)
                 }
                 else
                 {
-                    w.ActionLabel.text = "購入する";
+                    w.ActionLabel.text = Loc.T("購入する");
                     w.ActionBg.color = UITheme.Warning; // Swift: GameButton style .danger
                     w.ActionLabel.color = Color.white;
                     w.ActionButton.interactable = true;
@@ -449,12 +449,12 @@ namespace EscapeNine.Runtime.UI
                 {
                     App.I.Player.SelectCharacter(type);
                     RefreshCards();
-                    ShowToast("(デバッグ) 購入して選択しました");
+                    ShowToast(Loc.T("(デバッグ) 購入して選択しました"));
                 }
                 else
                 {
                     // 実機では準備中トーストのみ (誤課金の期待を持たせないための明示メッセージ)
-                    ShowToast("購入機能は準備中です。アップデートをお待ちください");
+                    ShowToast(Loc.T("購入機能は準備中です。アップデートをお待ちください"));
                 }
             });
         }

@@ -77,6 +77,9 @@ namespace EscapeNine.Runtime
             I = this;
             DontDestroyOnLoad(gameObject);
 
+            // 言語 (日本語 / 英語) を最初に決める。画面の BuildUI やサービスが文を作るより前に要るため
+            LocLoader.Apply();
+
             // --- サービス初期化 ---
             // Swift 版セーブデータの一回限り移行 (B-1)。PlayerState.Load() が PlayerPrefs を
             // 読み込む前に、Swift 形式 (NSUserDefaults NSArray/Data・Keychain) のデータを
