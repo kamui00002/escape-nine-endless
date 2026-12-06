@@ -17,23 +17,33 @@ namespace EscapeNine.Core
             _rng = rng ?? new SystemRandomSource();
         }
 
-        /// <summary>次の鬼の移動先。Swift: calculateNextMove(from:target:level:)</summary>
-        public int CalculateNextMove(int enemyPosition, int playerPosition, AILevel level)
+        /// <summary>次の鬼の移動先。Swift: calculateNextMove(from:target:level:blocked:)</summary>
+        /// <param name="blocked">鬼が入れないマス (消失マス)。null は無し。Swift 97b9aa4「鬼は消失マスに入らない」。</param>
+        public int CalculateNextMove(int enemyPosition, int playerPosition, AILevel level, ICollection<int> blocked = null)
         {
             switch (level)
             {
-                case AILevel.Easy: return EasyAI(enemyPosition, playerPosition);
-                case AILevel.Normal: return NormalAI(enemyPosition, playerPosition);
-                case AILevel.Hard: return HardAI(enemyPosition, playerPosition);
-                case AILevel.Boss: return BossAI(enemyPosition, playerPosition);
-                default: return NormalAI(enemyPosition, playerPosition);
+                case AILevel.Easy: return EasyAI(enemyPosition, playerPosition, blocked);
+                case AILevel.Normal: return NormalAI(enemyPosition, playerPosition, blocked);
+                case AILevel.Hard: return HardAI(enemyPosition, playerPosition, blocked);
+                case AILevel.Boss: return BossAI(enemyPosition, playerPosition, blocked);
+                default: return NormalAI(enemyPosition, playerPosition, blocked);
             }
         }
 
-        // MARK: - Easy AI (追跡15% / 逃走20% / 残りランダム)
-        private int EasyAI(int enemyPosition, int playerPosition)
+        /// <summary>鬼が入れるマス。消失マス (blocked) には入れない。動けなければ空 (その場に留まる)。
+        /// Swift: enemyMoves(from:blocked:)。上→下→左→右の並び (タイブレーク順) は GetAvailableMoves のまま保つ。</summary>
+        private static List<int> EnemyMoves(int position, ICollection<int> blocked)
         {
-            var availableMoves = GameEngine.GetAvailableMoves(enemyPosition);
+            var moves = GameEngine.GetAvailableMoves(position);
+            if (blocked == null || blocked.Count == 0) return moves;
+            return moves.FindAll(m => !blocked.Contains(m));
+        }
+
+        // MARK: - Easy AI (追跡15% / 逃走20% / 残りランダム)
+        private int EasyAI(int enemyPosition, int playerPosition, ICollection<int> blocked)
+        {
+            var availableMoves = EnemyMoves(enemyPosition, blocked);
 
             double roll = _rng.NextDouble();
             if (roll < GameConfig.EasyAIChaseChance)
@@ -51,18 +61,18 @@ namespace EscapeNine.Core
         }
 
         // MARK: - Normal AI (常に最短距離で追跡)
-        private int NormalAI(int enemyPosition, int playerPosition)
+        private int NormalAI(int enemyPosition, int playerPosition, ICollection<int> blocked)
         {
-            var availableMoves = GameEngine.GetAvailableMoves(enemyPosition);
+            var availableMoves = EnemyMoves(enemyPosition, blocked);
             int? towards = GetMoveTowardsPlayer(playerPosition, availableMoves);
             if (towards.HasValue) return towards.Value;
             return availableMoves.Count > 0 ? availableMoves[0] : enemyPosition;
         }
 
         // MARK: - Boss AI (95%追跡 / 5%ランダム)
-        private int BossAI(int enemyPosition, int playerPosition)
+        private int BossAI(int enemyPosition, int playerPosition, ICollection<int> blocked)
         {
-            var availableMoves = GameEngine.GetAvailableMoves(enemyPosition);
+            var availableMoves = EnemyMoves(enemyPosition, blocked);
 
             double roll = _rng.NextDouble();
             if (roll < GameConfig.BossAIChaseChance)
@@ -75,9 +85,9 @@ namespace EscapeNine.Core
         }
 
         // MARK: - Hard AI (プレイヤーの次手を予測して先回り)
-        private int HardAI(int enemyPosition, int playerPosition)
+        private int HardAI(int enemyPosition, int playerPosition, ICollection<int> blocked)
         {
-            var availableMoves = GameEngine.GetAvailableMoves(enemyPosition);
+            var availableMoves = EnemyMoves(enemyPosition, blocked);
 
             int predicted = PredictPlayerMove(playerPosition, enemyPosition);
 
@@ -126,12 +136,14 @@ namespace EscapeNine.Core
         /// <param name="turnIndexInFloor">ボス階内の経過ターン数 (0始まり)。①②③いずれの移動計算自体も
         /// この値に依存しないが、③威圧パターンの対象マス選定 (CalculateIntimidationZone) と揃えるため
         /// シグネチャに含める。</param>
-        public int CalculateBossMove(int enemyPosition, int playerPosition, BossPattern pattern, int turnIndexInFloor)
+        /// <param name="blocked">鬼が入れないマス (消失マス)。CalculateNextMove と同じ扱い。</param>
+        public int CalculateBossMove(int enemyPosition, int playerPosition, BossPattern pattern, int turnIndexInFloor,
+            ICollection<int> blocked = null)
         {
             if (pattern == BossPattern.Foresight)
             {
                 // §5.1②: HardAI (PredictPlayerMove を使った決定論的先読み) をそのまま流用。
-                return HardAI(enemyPosition, playerPosition);
+                return HardAI(enemyPosition, playerPosition, blocked);
             }
 
             // §5.1①・③: 移動アルゴリズムは既存 BossAI (追跡95%/ランダム5%) を両パターン共通で流用する。
@@ -141,7 +153,7 @@ namespace EscapeNine.Core
             // ターンがむしろ休憩ターンになり、意図しているはずのランプが逆転してしまう。
             // どのマスを1ターン進入不可にするかは CalculateIntimidationZone / GameSession.TemporaryBossZone
             // が別途・独立に決定する。
-            return BossAI(enemyPosition, playerPosition);
+            return BossAI(enemyPosition, playerPosition, blocked);
         }
 
         /// <summary>

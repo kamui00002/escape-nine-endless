@@ -180,6 +180,7 @@ namespace EscapeNine.Core
             // Phase 5c: ゲーム開始 (Floor1固定 or デバッグ開始階層) にはルート選択の余地がないため常にSafe。
             _routeOverride = RouteFloorOverride.Safe;
             _bossPatternTurnCounter = 0;
+            _planSerial++; // 鬼の予告は新しい盤面で決め直す
 
             // 配置 (Swift: 1..9 の distinct。消失計算は配置後なので player/enemy は消えない)
             // #10 護りの起点: enemyPos が明示指定されていない場合のみ、Relics.MinStartDistance を
@@ -224,6 +225,7 @@ namespace EscapeNine.Core
             TurnCount = 0;
             _routeOverride = DailyChallengeMode ? RouteFloorOverride.Safe : RouteFloorOverride.For(choice);
             _bossPatternTurnCounter = 0;
+            _planSerial++; // 鬼の予告は新しい階の盤面で決め直す
 
             // 10階層ごとにスキル使用回数をリセット (Swift と同条件: floor % interval == 1)
             if (CurrentFloor % GameConfig.SkillResetInterval == 1)
@@ -352,36 +354,11 @@ namespace EscapeNine.Core
             {
                 EnemyStoppedTurns -= 1; // 拘束中は移動しない
             }
-            else if (IsBossFloor)
-            {
-                // Phase 5c §5.3: ボス階は effective (Floor.GetEffectiveAILevel) を経由せず
-                // CalculateBossMove を経由する。そのため #9 幻惑の粉 / #2 残像のヴェール
-                // (どちらも下の effective の書き換えが前提) はボス階では自然に no-op になる
-                // (意図的な仕様決定。ボスの読み合いをレリックで無力化させない)。
-                nextEnemy = _ai.CalculateBossMove(EnemyPosition, PlayerPosition, CurrentBossPattern, _bossPatternTurnCounter);
-            }
             else
             {
-                AILevel effective = _routeOverride.ApplyToEffectiveAILevel(Floor.GetEffectiveAILevel(CurrentFloor, SelectedAILevel));
-
-                // #2 残像のヴェール: 斜め移動を消費したターンは、敵の移動をEasy相当に強制する。
-                // #9 幻惑の粉 (5aカタログ外だがフックとして実装): 実効AIがHardのときのみNormalへ格下げ
-                // (表示上の effective 自体は書き換えない)。両方満たす場合はヴェールを優先する。
-                AILevel aiLevelForThisCall;
-                if (Relics.ThiefResidualVeil && usedDiagonalSkillThisTurn)
-                {
-                    aiLevelForThisCall = AILevel.Easy;
-                }
-                else if (Relics.NeutralizeHardPrediction && effective == AILevel.Hard)
-                {
-                    aiLevelForThisCall = AILevel.Normal;
-                }
-                else
-                {
-                    aiLevelForThisCall = effective;
-                }
-
-                nextEnemy = _ai.CalculateNextMove(EnemyPosition, PlayerPosition, aiLevelForThisCall);
+                // 鬼の予告 (Swift 3b40404): 予告したとおりに動く。予告を決めたときと盤面が同じなら、
+                // ここで新しく乱数を引かない。予告を一度も読んでいなければ、ここで決める (今までと同じ位置で引く)。
+                nextEnemy = RefreshEnemyPlan(usedDiagonalSkillThisTurn);
             }
 
             PlayerPosition = next;
@@ -427,8 +404,102 @@ namespace EscapeNine.Core
 
             TurnCount++;
             _bossPatternTurnCounter++; // Phase 5c: ボス階以外でも加算するが、非ボス階では未参照のため無害
+            _planSerial++; // 鬼の予告は次のターンの盤面で決め直す
             if (TurnCount >= MaxTurns) return TurnResult.FloorCleared;
             return TurnResult.Continued;
+        }
+
+        // MARK: - 鬼の予告 (Swift: GameViewModel.refreshEnemyPlan / plannedEnemyMove / enemyGaze、コミット 3b40404)
+        //
+        // 鬼の次の一手を盤面が変わったときに 1 回だけ決め、ターンの締め (ResolveTurn) ではそのとおりに動く。
+        // 運の事故を無くし、負けを自分の読み違いにするため。
+        // Swift は各 @Published の didSet で決め直すが、C# は「読まれたときにキーを比べて決め直す」遅延方式にする:
+        //   - PlayerPosition などは public set で、テストや StartGame/NextFloor の途中でも書かれる。
+        //     セッターで決めると、途中の (まだ揃っていない) 盤面で乱数を引いてしまう。
+        //   - 予告を一度も読まない経路 (ヘッドレス sim・既存テスト) では、乱数を引く回数も順番も今までと同じになる。
+
+        /// <summary>予告を決めたときの盤面 (何ターン目か・鬼・自分・消失マス・拘束中か・その呼び出しで使う AI)。
+        /// これが変わらない限り予告は決め直さない (乱数を引き直さない)。</summary>
+        private (int serial, int enemy, int player, int blockedMask, bool stopped, bool boss, int ai)? _enemyPlanKey;
+        private int _plannedEnemyMove;
+
+        /// <summary>ターンの通し番号。StartGame / NextFloor / ResolveTurn のたびに進め、予告の使い回しを「同じターンの中」に限る。
+        /// これが無いと、拘束中 (予告を決めないターン) を挟んで前と同じ盤面に戻ったとき、古い予告を使い回して乱数を 1 回引かずに済ませてしまう
+        /// (Swift は盤面が変わるたびに決め直すので、そうならない)。</summary>
+        private int _planSerial;
+
+        /// <summary>鬼が次のターンに動くマス (予告)。拘束中は今のマス。Swift: plannedEnemyMove</summary>
+        public int PlannedEnemyMove => RefreshEnemyPlan(usedDiagonalSkillThisTurn: false);
+
+        /// <summary>
+        /// 鬼の目線 (次に動く向き)。動かないとき・霧で鬼が見えないとき・プレイ中でないときは null。Swift: enemyGaze。
+        /// Swift の !showGameOverOverlay は、捕まった時点で Status が Lose になるので Status の判定で落ちる。
+        /// 階層クリア後 (次の階の配置前) は次の一手が無いので出さない (Unity 独自。Swift は自動で次の階へ進む)。
+        /// </summary>
+        public GazeDirection? EnemyGaze
+        {
+            get
+            {
+                if (!GameConfig.EnemyTelegraphEnabled) return null;
+                if (Status != GameStatus.Playing) return null;
+                if (TurnCount >= MaxTurns) return null;
+                if (!IsCellVisible(EnemyPosition)) return null;
+                return GazeDirections.From(EnemyPosition, PlannedEnemyMove);
+            }
+        }
+
+        /// <summary>鬼の次の一手を、盤面が変わったときだけ決め直して返す。Swift: refreshEnemyPlan()。</summary>
+        /// <param name="usedDiagonalSkillThisTurn">このターン斜め移動を消費したか (ResolveTurn だけが知る)。
+        /// #2 残像のヴェールはこれで AI が Easy に変わるため、キーが変わって決め直しになり、そのターンだけ予告と違う動きになりうる
+        /// (レリックの効果を保つための意図的な差。unity/PARITY_GAPS.md A 表)。</param>
+        private int RefreshEnemyPlan(bool usedDiagonalSkillThisTurn)
+        {
+            bool stopped = EnemyStoppedTurns > 0;
+            bool boss = IsBossFloor;
+            int ai = boss ? (int)CurrentBossPattern : (int)EnemyAILevelForThisTurn(usedDiagonalSkillThisTurn);
+            var key = (_planSerial, EnemyPosition, PlayerPosition, BlockedMask(DisappearedCells), stopped, boss, ai);
+            if (_enemyPlanKey.HasValue && _enemyPlanKey.Value.Equals(key)) return _plannedEnemyMove;
+
+            _enemyPlanKey = key;
+            if (stopped)
+            {
+                _plannedEnemyMove = EnemyPosition;
+            }
+            else if (boss)
+            {
+                // Phase 5c §5.3: ボス階は effective (Floor.GetEffectiveAILevel) を経由せず
+                // CalculateBossMove を経由する。そのため #9 幻惑の粉 / #2 残像のヴェール
+                // (どちらも EnemyAILevelForThisTurn の書き換えが前提) はボス階では自然に no-op になる
+                // (意図的な仕様決定。ボスの読み合いをレリックで無力化させない)。
+                _plannedEnemyMove = _ai.CalculateBossMove(EnemyPosition, PlayerPosition, CurrentBossPattern,
+                    _bossPatternTurnCounter, DisappearedCells);
+            }
+            else
+            {
+                _plannedEnemyMove = _ai.CalculateNextMove(EnemyPosition, PlayerPosition, (AILevel)ai, DisappearedCells);
+            }
+            return _plannedEnemyMove;
+        }
+
+        /// <summary>通常階でこのターンの鬼が使う AI。ルート (深淵) とレリックを反映する。</summary>
+        private AILevel EnemyAILevelForThisTurn(bool usedDiagonalSkillThisTurn)
+        {
+            AILevel effective = _routeOverride.ApplyToEffectiveAILevel(Floor.GetEffectiveAILevel(CurrentFloor, SelectedAILevel));
+
+            // #2 残像のヴェール: 斜め移動を消費したターンは、敵の移動をEasy相当に強制する。
+            // #9 幻惑の粉 (5aカタログ外だがフックとして実装): 実効AIがHardのときのみNormalへ格下げ
+            // (表示上の effective 自体は書き換えない)。両方満たす場合はヴェールを優先する。
+            if (Relics.ThiefResidualVeil && usedDiagonalSkillThisTurn) return AILevel.Easy;
+            if (Relics.NeutralizeHardPrediction && effective == AILevel.Hard) return AILevel.Normal;
+            return effective;
+        }
+
+        /// <summary>消失マスの集合をビット列にする (中身で比べるため。DisappearedCells は毎回作り直される)。</summary>
+        private static int BlockedMask(HashSet<int> cells)
+        {
+            int mask = 0;
+            foreach (int c in cells) mask |= 1 << c;
+            return mask;
         }
 
         private TurnResult Defeat(DefeatReason reason)

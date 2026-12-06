@@ -41,6 +41,10 @@ namespace EscapeNine.Core
         public const double EnemyWhiffDisplaySeconds = 0.6; // 鬼が空振りして転ぶ顔を出しておく秒数
         public const double CatchSmugDelaySeconds = 0.7;    // 捕まったとき、パクッの顔から得意顔に変わるまでの秒数
 
+        // 鬼の予告 (目線で次に動く向きを見せる)。運の事故を無くし、負けを読み違いにする (Swift: Constants.enemyTelegraphEnabled)。
+        // false にすると表示だけ消える (動きは予告どおりのまま)。const にすると false 側のコードが到達不能の警告になるため static readonly。
+        public static readonly bool EnemyTelegraphEnabled = true;
+
         // BPM曲線（べき乗曲線: BPM = start + (end - start) * (floor/99)^exponent）
         public const double BpmCurveStart = 70.0;   // Floor 1
         public const double BpmCurveEnd = 200.0;    // Floor 100

@@ -56,6 +56,9 @@ namespace EscapeNine.Runtime.Stage
 
         public BoxCollider Collider => GetComponent<BoxCollider>();
 
+        /// <summary>表示中の絵の大きさ (コマのローカル座標)。絵が無いときは null。鬼の目線の三角を絵の縁に置くのに使う。</summary>
+        public Bounds? SpriteLocalBounds => _renderer.sprite != null ? _renderer.sprite.bounds : (Bounds?)null;
+
         /// <summary>スプライトと表示可否を設定する (GridBoardWidget: Image.sprite / Image.enabled 相当)。</summary>
         public void Render(Sprite sprite, bool visible)
         {

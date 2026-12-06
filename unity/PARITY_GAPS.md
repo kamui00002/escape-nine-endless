@@ -20,6 +20,7 @@
 | ATT/consent の非パーソナライズ化方式 | Unity は `npa=1`（AdRequest Extras）方式 | Swift は ATT 完了後に `MobileAds.shared.start()` を呼ぶ「ad load 遅延」方式。Unity は `App.cs` の呼び出し順序が `Initialize()`→`RequestTrackingAuthorization()` 固定のため、ATT 完了前は全 `AdRequest` に `npa=1` を付与し、ATT `Authorized` 完了時のみ personalized 許可へ切替（`AdMobService.cs` ヘッダ／`BuildAdRequest()`）。「init=denied → ATT 後切替」の原則自体は両実装で担保 |
 | デイリー CharacterLock の一時解放 | Unity はデイリー中だけ指定キャラを**所有不問**で使える | Swift(旧配信)は所有ゲートのままで、キャラ指定条件が課金キャラ(魔法使い/エルフ/ナイト)に当たる日(約5日中3日)を無課金だとクリア不能だった。Unity は `GameController.StartNewRun` で CharacterLock 条件のキャラに `runCharacter` を上書きして**そのランのみ一時付与**(永続解放なし)し公平化(2026-07-16 オーナー指摘で修正)。**デイリーシード(生成 `DailyChallengeGenerator`)は不変** = チャレンジ内容・過去シェア記録・iOS との seed 一致に影響なし。Swift 版は差し替え引退のため未修正 |
 | 盤面の顔の表情と霧 | Unity は鬼が霧で見えないとき、焦る/にらむ顔にしない | `GameScreen.RenderBoard` が `IsCellVisible(EnemyPosition)` を条件に足している。今の霧は隣のマスが必ず見えるので実際の差は無い (見える範囲を変えたときに表情で鬼の位置が漏れないための保険)。顔アイコンの移植 2026-12-06 |
+| 鬼の予告 (Swift 3b40404) の細部 | ① 予告の決め方: Swift は値が変わるたびに決め直す (didSet)、Unity は読まれたときに盤面とターン番号を比べて決め直す (`GameSession.RefreshEnemyPlan`)。鬼の動きは同じ (予告どおり) ② #2 残像のヴェール (Unity 独自レリック) を持つ盗賊が斜めに動いたターンは、予告と違う動き (Easy) になりうる ③ 階層クリア後 (次の階の配置前) は三角を出さない ④ 三角は 3D の鬼の絵の縁に重ね、黒い影は同じ「▲」を後ろに重ねて作る | ① セッターで決めると StartGame/NextFloor の途中の盤面で乱数を引くため。予告を読まない経路は乱数の引き方が移植前と同じ (Sim の出力が一致、2026-12-06) ② 斜めに動いたかは締めでしか分からず、レリックの効果を保つため ③ Swift は自動で次の階へ進むが、Unity はクリア画面で止まり次の一手が無いため ④ 床に寝かせると 35° のカメラで鬼の絵に隠れ、TMP の outline は DotGothic16 で出なかったため。移植 2026-12-06 |
 
 ## B. 未移植・未実装（要対応。勝手に「完了」扱いしない）
 
@@ -28,11 +29,11 @@
 | B-1 | **セーブ互換の移行コード** | **実装済み・実機検証待ち**（2026-07-15） | `SwiftSaveMigration.RunOnce()` が進行/課金直結の3キー（`purchasedProductIDs`=Keychain / `unlockedCharacters`=NSArray / `unlockedAchievements`=日本語blob）を一回限り変換。`localRankings`/`dailyChallengeHistory` は実害軽微のため意図的スキップ。**残る出荷ゲート: Swift 版でプレイした実機で Unity 版を起動するハッピーパス確認（人間ゲート）**。詳細は `.claude/rules/save-compat-ledger.md` |
 | B-2 | **ハプティクス実発火** | **未実装のまま Phase 4 完了申告と矛盾** | `PlayerState.HapticsEnabled` と SettingsScreen のトグル UI だけ存在し、振動 API 呼び出しゼロ（SettingsScreen.cs:196 に「Phase 4/juice 送り」コメント残存）。トグルが機能しない騙し UI 状態 |
 | B-3 | **抜かれ通知**（`eg_overtaken_notification_shown`） | 機能ごと未移植 | iOS Sprint2 F2 機能。移植するか捨てるか判断が必要（捨てるなら A 表へ移動） |
-| B-4 | VoiceOver / スクリーンリーダー | Unity ゼロ | iOS は GridCellView に盤面読み上げ実装あり。uGUI はネイティブ連携が薄くプラグイン等の検討が必要 |
+| B-4 | VoiceOver / スクリーンリーダー | Unity ゼロ | iOS は GridCellView に盤面読み上げ実装あり (鬼の予告の「、次は上に動く」も含む)。uGUI はネイティブ連携が薄くプラグイン等の検討が必要 |
 | B-5 | Dynamic Type / フォントスケール | Unity ゼロ | iOS も本編は固定 pt（チュートリアルのみセマンティック）なので優先度低 |
 | B-6 | 色覚多様性配慮（斜線+アイコン） | Unity ゼロ | iOS も実質オンボーディング Step2 限定。両版とも本編の危険表示は色依存 — 対応するなら両版同時に |
 | B-8 | **Game Center** | 未実装（意図的・将来やりたい） | Unity は世界ランキングを **Firebase Firestore REST** で実装、**Game Center は未使用**（`GameController.cs:1032`/`RankingStore.cs`/`RankingScreen.cs` は TODO コメントのみ）。Swift 版のリーダーボード `highestfloor` は Unity 未結線。**2026-07-19 App Store 提出は ASC で Game Center オフ**（build22 に game-center entitlement 無し・オーナー決定）。将来実装は entitlement 付与(PostProcess)+GameKit スコア送信の TODO 結線。詳細: memory `gamecenter-deferred` |
-| B-9 | リザルトの「負けた瞬間の盤面」(`DefeatBoardView`) | 未移植 | Swift ブランチ `claude/sharp-sagan-ynlb48` の 998fd33 で追加され、0e00211 で顔アイコン (負けたキャラは目がぐるぐる、鬼はパクッ/得意顔) を出すようになった。Unity の ResultScreen には盤面自体が無いので、顔アイコンの移植 (2026-12-06) では盤面・敗北表示・チュートリアルの 3 か所だけ対応した。同ブランチの鬼の予告 (3b40404)・英語対応 (0ce1830) なども未移植 |
+| B-9 | リザルトの「負けた瞬間の盤面」(`DefeatBoardView`) | 未移植 | Swift ブランチ `claude/sharp-sagan-ynlb48` の 998fd33 で追加され、0e00211 で顔アイコン (負けたキャラは目がぐるぐる、鬼はパクッ/得意顔) を出すようになった。Unity の ResultScreen には盤面自体が無いので、顔アイコンの移植 (2026-12-06) では盤面・敗北表示・チュートリアルの 3 か所だけ対応した。同ブランチの英語対応 (0ce1830) なども未移植 (鬼の予告 3b40404 は 2026-12-06 に移植済み) |
 
 ※ B-7（iOS: `tutorial_complete` のファサード迂回）は 2026-07-15 解消: GA4 コンバージョン発火を v1.1 オンボーディング初回完了時（OnboardingTutorialView）へ移設し、「遊び方」再視聴経路からは削除。A 表の `tutorial_complete` 行も参照。
 

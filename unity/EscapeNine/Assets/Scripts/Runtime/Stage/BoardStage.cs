@@ -21,7 +21,9 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using TMPro;
 using EscapeNine.Core;
+using EscapeNine.Runtime.UI; // UITheme (鬼の目線の三角の色 / FontAsset)
 using EscapeNine.Runtime.UI.Fx;
 
 namespace EscapeNine.Runtime.Stage
@@ -49,6 +51,36 @@ namespace EscapeNine.Runtime.Stage
 
         private int _enemyPosition = -1;
         private bool _snapNext = true;
+
+        // ---- 鬼の予告 (Swift 3b40404: GridCellView.enemyGazeMarker) ----
+        // 鬼が次に動く向きを、鬼の絵の縁に重ねた三角で指す。向きは GameSession.EnemyGaze (Core) が決め、ここは見た目だけ。
+        // 三角は鬼のコマ (ビルボード) の子にして、絵の面の少し手前に置く。こうするとスライド・跳ねと一緒に動き、
+        // 斜めのカメラでも絵に隠れない。床に寝かせる案は、35° のカメラだと上向きの三角が鬼の絵の陰に必ず入るのでやめた
+        // (2026-12-06 に撮って確認)。盤の上は画面の上に見えるので、画面の上下左右で指してよい。
+        // 「▼」の選択マーク (TileView) と同じく TextMeshPro で作る (新しいシェーダを足さない = 実機のストリップ回避)。
+        private TextMeshPro _gazeMarker;
+        private GazeDirection? _gaze;
+
+        /// <summary>三角を絵の中心からどこまで離すか (絵の縁までの長さに対する割合)。
+        /// Swift はマスの 0.4 (三角がマスの縁に触れる位置)。こちらも絵の縁ぎりぎりに置き、絵からはみ出させて床の上で目立たせる。</summary>
+        private const float GazeMarkerEdgeRatio = 0.95f;
+
+        /// <summary>絵の面からカメラ側へ浮かせる量 (World 単位)。絵に隠れないようにする。</summary>
+        private const float GazeMarkerLift = 0.05f;
+
+        /// <summary>三角の大きさ (TMP の fontSize。Swift: enemyGazeMarkerSize = マスの 0.2。目で合わせた値)。</summary>
+        private const float GazeMarkerFontSize = 3.0f;
+
+        /// <summary>脈打つ幅 (Swift: pulse 0.9〜1.1)。</summary>
+        private const float GazeMarkerPulse = 0.1f;
+
+        /// <summary>三角の後ろに重ねる黒い影の大きさ (三角に対する倍率)。Swift: .shadow(color: .black.opacity(0.6))。
+        /// 赤鬼の上でも埋もれないようにする。TMP の outline はこのフォント (DotGothic16) では出なかったので、
+        /// 同じ「▲」を黒く大きくして真後ろに置く。</summary>
+        private const float GazeMarkerShadowScale = 1.4f;
+
+        /// <summary>鬼の絵 (SpriteRenderer、既定 0) より後に描く順番。Swift も鬼の画像の上に三角を重ねている (.overlay)。</summary>
+        private const int GazeMarkerSortingOrder = 10;
 
         private Vector3 _playerFrom, _playerTo; private float _playerT = 1f;
         private Vector3 _enemyFrom, _enemyTo; private float _enemyT = 1f;
@@ -98,6 +130,7 @@ namespace EscapeNine.Runtime.Stage
 
             stage._player = PawnView.Create(go.transform, "PlayerPawn");
             stage._enemy = PawnView.Create(go.transform, "EnemyPawn");
+            stage._gazeMarker = CreateGazeMarker(stage._enemy.transform);
 
             // Wave 4: W2 の暫定 Directional Light (旧 CreatePlaceholderLight) は StageLights へ移管。
             stage._stageLights = StageLights.Create(go.transform);
@@ -154,6 +187,9 @@ namespace EscapeNine.Runtime.Stage
             _enemy.SetBossPresence(session.IsBossFloor); // ボス階は鬼を拡大表示 (演出でのボス化。専用スプライトは後日)
             SetPawnTarget(ref _enemyFrom, ref _enemyTo, ref _enemyT, _enemy, WorldCenterOf(session.EnemyPosition));
 
+            // 鬼の目線。動かない・霧で見えない・プレイ中でないときは null (判定は Core)。disabled のときも出さない。
+            _gaze = disabled ? null : session.EnemyGaze;
+
             _snapNext = false;
         }
 
@@ -203,6 +239,7 @@ namespace EscapeNine.Runtime.Stage
         private void RenderEmpty()
         {
             _enemyPosition = -1;
+            _gaze = null;
             for (int pos = 1; pos <= GameConfig.GridSize; pos++)
             {
                 _tiles[pos].Render(new CellVisual { IsVisible = true, Disabled = true });
@@ -323,6 +360,65 @@ namespace EscapeNine.Runtime.Stage
             {
                 _tiles[pos].Tick(dt, beatPhase);
             }
+
+            UpdateGazeMarker(beatPhase);
+        }
+
+        /// <summary>鬼の目線の三角を作る。鬼のコマの子にする (コマと一緒に動き、カメラの方を向く)。</summary>
+        private static TextMeshPro CreateGazeMarker(Transform enemyPawn)
+        {
+            var go = new GameObject("EnemyGazeMarker");
+            go.transform.SetParent(enemyPawn, false);
+            var tmp = go.AddComponent<TextMeshPro>();
+            tmp.font = UITheme.FontAsset;
+            tmp.text = "▲";
+            tmp.fontSize = GazeMarkerFontSize;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = UITheme.Warning; // Swift: GameColors.warning
+            tmp.sortingOrder = GazeMarkerSortingOrder;
+
+            // 黒い影 (三角の子。一緒に回り、脈打つ)。少しだけ奥 (+Z = カメラの反対側) に置き、先に描く。
+            var shadowGo = new GameObject("Shadow");
+            shadowGo.transform.SetParent(go.transform, false);
+            shadowGo.transform.localPosition = new Vector3(0f, 0f, 0.01f);
+            shadowGo.transform.localScale = Vector3.one * GazeMarkerShadowScale;
+            var shadow = shadowGo.AddComponent<TextMeshPro>();
+            shadow.font = UITheme.FontAsset;
+            shadow.text = "▲";
+            shadow.fontSize = GazeMarkerFontSize;
+            shadow.alignment = TextAlignmentOptions.Center;
+            shadow.color = new Color(0f, 0f, 0f, 0.6f);
+            shadow.sortingOrder = GazeMarkerSortingOrder - 1;
+
+            go.SetActive(false);
+            return tmp;
+        }
+
+        /// <summary>
+        /// 三角を鬼の絵の縁 (次に動く向きの側) へ置き、その向きへ回す。拍に合わせて少し脈打つ (Reduce Motion では止める)。
+        /// コマのローカル座標は「+X = 画面の右、+Y = 上、-Z = カメラ側」(PawnView のビルボード)。
+        /// 角度は Swift と同じ「上を 0 度とした時計回り」。カメラ側から見て時計回りなので Z 軸回りは負にする。
+        /// </summary>
+        private void UpdateGazeMarker(float beatPhase)
+        {
+            Bounds? sprite = _enemy.SpriteLocalBounds;
+            bool show = _gaze.HasValue && sprite.HasValue;
+            if (_gazeMarker.gameObject.activeSelf != show) _gazeMarker.gameObject.SetActive(show);
+            if (!show) return;
+
+            float degrees = GazeDirections.Degrees(_gaze.Value);
+            float rad = degrees * Mathf.Deg2Rad;
+            Bounds b = sprite.Value;
+            _gazeMarker.transform.localPosition = new Vector3(
+                b.center.x + Mathf.Sin(rad) * b.extents.x * GazeMarkerEdgeRatio,
+                b.center.y + Mathf.Cos(rad) * b.extents.y * GazeMarkerEdgeRatio,
+                -GazeMarkerLift);
+            _gazeMarker.transform.localRotation = Quaternion.Euler(0f, 0f, -degrees);
+
+            float pulse = FxKit.MotionEnabled
+                ? 1f + GazeMarkerPulse * Mathf.Sin(beatPhase * 2f * Mathf.PI)
+                : 1f;
+            _gazeMarker.transform.localScale = Vector3.one * pulse;
         }
 
         /// <summary>

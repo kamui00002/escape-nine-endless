@@ -111,4 +111,44 @@ namespace EscapeNine.Core
             return enemyPosition != previousEnemyPosition && enemyPosition == previousPlayerPosition;
         }
     }
+
+    /// <summary>鬼の目線の向き (次のターンに動く方向)。Swift: GazeDirection (コミット 3b40404)。</summary>
+    public enum GazeDirection
+    {
+        Up,
+        Down,
+        Left,
+        Right,
+    }
+
+    public static class GazeDirections
+    {
+        /// <summary>
+        /// 3x3 の盤面で、from から隣の to へ動く向き。動かない・隣でないときは null。
+        /// Swift: GazeDirection.init?(from:to:)。
+        /// </summary>
+        public static GazeDirection? From(int from, int to)
+        {
+            int fr = (from - 1) / 3, fc = (from - 1) % 3;
+            int tr = (to - 1) / 3, tc = (to - 1) % 3;
+            int dr = tr - fr, dc = tc - fc;
+            if (dr == -1 && dc == 0) return GazeDirection.Up;
+            if (dr == 1 && dc == 0) return GazeDirection.Down;
+            if (dr == 0 && dc == -1) return GazeDirection.Left;
+            if (dr == 0 && dc == 1) return GazeDirection.Right;
+            return null;
+        }
+
+        /// <summary>上向きを 0 度とした時計回りの回転角。Swift: GazeDirection.degrees。</summary>
+        public static float Degrees(GazeDirection direction)
+        {
+            switch (direction)
+            {
+                case GazeDirection.Right: return 90f;
+                case GazeDirection.Down: return 180f;
+                case GazeDirection.Left: return 270f;
+                default: return 0f;
+            }
+        }
+    }
 }
