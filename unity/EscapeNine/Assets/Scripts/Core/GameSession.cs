@@ -356,6 +356,8 @@ namespace EscapeNine.Core
             int previousPlayer = PlayerPosition;
             int previousEnemy = EnemyPosition;
             int nextEnemy = EnemyPosition;
+            // 鬼の動きがこのターンのプレイヤーの選び方で変わったか (#2 残像のヴェール)。負けた盤面の「助かったマス」に使う。
+            bool enemyMoveDependedOnChoice = false;
 
             if (EnemyStoppedTurns > 0)
             {
@@ -366,6 +368,7 @@ namespace EscapeNine.Core
                 // 鬼の予告 (Swift 3b40404): 予告したとおりに動く。予告を決めたときと盤面が同じなら、
                 // ここで新しく乱数を引かない。予告を一度も読んでいなければ、ここで決める (今までと同じ位置で引く)。
                 nextEnemy = RefreshEnemyPlan(usedDiagonalSkillThisTurn);
+                enemyMoveDependedOnChoice = !IsBossFloor && Relics.ThiefResidualVeil && usedDiagonalSkillThisTurn;
             }
 
             PlayerPosition = next;
@@ -407,7 +410,8 @@ namespace EscapeNine.Core
                 {
                     // 別のマスを選んでいれば助かったか (Swift 998fd33: defeatSnapshot.safeCells / escapeExistedOnDefeat)
                     return Defeat(DefeatReason.CaughtByEnemy,
-                        DefeatSnapshot.ForCaught(previousPlayer, next, previousEnemy, nextEnemy, DisappearedCells, bossZone));
+                        DefeatSnapshot.ForCaught(previousPlayer, next, previousEnemy, nextEnemy, DisappearedCells, bossZone,
+                            safeCellsKnown: !enemyMoveDependedOnChoice));
                 }
             }
 

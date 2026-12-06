@@ -169,7 +169,6 @@ namespace EscapeNine.Runtime.UI
             // 使用キャラクター・NEW RECORD!・最高記録の行は Swift と同じく外した (自己ベストは上のバッジで出す)。
             // 中身の位置とカードの高さは、出す行に合わせて LayoutStatsCard が決める。
             RectTransform card = UIFactory.Panel(safe, "StatsCard", UITheme.BackgroundSecondary);
-            UIFactory.Place(card, 0.5f, CardTop - 0.15f, CardWidth, 0.30f); // 仮置き (OnShow で決め直す)
             AddBorder(card, UITheme.WithAlpha(UITheme.GridBorder, 0.5f), 0.008f, 0.012f); // GameCard のゴールド枠
             _statsCardRt = card; // Phase4 juice: タイトルより遅れて SlideIn する時差演出用
 
@@ -196,6 +195,10 @@ namespace EscapeNine.Runtime.UI
 
             // 次の目標 (Swift: nextGoalText。flag アイコンは省略)
             _goalLabel = UIFactory.Label(card, "NextGoal", "", 38, UITheme.Available);
+
+            // 表示前も、全部の行を出したときの位置に置いておく (OnShow のたびに出す行に合わせて決め直す)。
+            // 置かないと中身がカードいっぱいに重なったままになり、重なり監査 (BuildUI 直後の状態を見る) が NG になる。
+            LayoutStatsCard(showBoard: true, showReason: true, showNearMiss: true, showElapsed: true, showGoal: true);
 
             // TODO(Phase 3): Firebase 未サインイン時の「ハイスコアの保存にはネット接続が必要です」
             //                注記 (Swift: firebaseService.isSignedIn)。Firebase 導入時に追加。
@@ -254,9 +257,9 @@ namespace EscapeNine.Runtime.UI
         private const float CardWidth = 0.84f;
         private const float CardPadTop = 0.014f;
         private const float CardPadBottom = 0.016f;
-        /// <summary>到達階層と盤面の段。盤面の一辺は Swift の min(幅 × 0.34, 高さ × 0.18) に近い大きさになる。</summary>
-        private const float TopRowWithBoard = 0.17f;
-        private const float TopRowWithoutBoard = 0.15f;
+        /// <summary>到達階層と盤面の段。盤面の一辺は Swift の min(幅 × 0.34, 高さ × 0.18) に近い大きさになる。
+        /// 盤面が無いときも同じ高さにする (到達階層の数字 130pt の行の高さが iPad でも収まるように)。</summary>
+        private const float TopRow = 0.17f;
         private const float RowGap = 0.006f;
         private const float NearMissRowHeight = 0.04f;
         private const float ElapsedRowHeight = 0.032f;
@@ -272,7 +275,7 @@ namespace EscapeNine.Runtime.UI
         /// </summary>
         private void LayoutStatsCard(bool showBoard, bool showReason, bool showNearMiss, bool showElapsed, bool showGoal)
         {
-            float topRow = showBoard ? TopRowWithBoard : TopRowWithoutBoard;
+            float topRow = TopRow;
             float height = CardPadTop + topRow + CardPadBottom;
             if (showNearMiss) height += RowGap + NearMissRowHeight;
             if (showElapsed) height += RowGap + ElapsedRowHeight;
@@ -290,10 +293,12 @@ namespace EscapeNine.Runtime.UI
             // 到達階層の列 (盤面があれば左に寄せ、無ければ真ん中)
             float columnX = showBoard ? 0.27f : 0.5f;
             float columnW = showBoard ? 0.50f : 0.90f;
-            // DotGothic16 の実メトリクスで FloorNumber(130pt) と重ならないよう、見出しと数字は段を分ける (W1 監査)
-            float captionH = topRow * 0.22f;
-            float numberH = topRow * 0.46f;
-            float reasonH = topRow * 0.22f;
+            // DotGothic16 の実メトリクスで FloorNumber(130pt) と重ならないよう、見出しと数字は段を分ける (W1 監査)。
+            // 数字の行の高さは 188 (参照単位)。iPad (キャンバスの高さ ≒ 1987) でも 0.17 × 0.56 × 1987 ≒ 189 で収まる。
+            // 見出し (32pt → 46) と敗因 (34pt → 49) は 0.17 × 0.17 × 1987 ≒ 57 で収まる。2026-12-06 実測
+            float captionH = topRow * 0.17f;
+            float numberH = topRow * 0.56f;
+            float reasonH = topRow * 0.17f;
             float columnH = captionH + numberH + (showReason ? reasonH : 0f);
             float columnTop = y + (topRow - columnH) * 0.5f; // 段の中で上下の真ん中に
             PlaceRow((RectTransform)_floorCaptionLabel.transform, columnX, columnTop, columnW, captionH);
@@ -570,12 +575,6 @@ namespace EscapeNine.Runtime.UI
             if (_newRecordLoopRoutine != null) StopCoroutine(_newRecordLoopRoutine);
             _newRecordLoopRoutine = _data.IsNewBest ? StartCoroutine(NewRecordLoopRoutine()) : null;
 
-            // 「あと1マスで生存」(Swift: shouldShowNearMiss) が出るときだけ、文字を一瞬白く光らせる
-            if (ShouldShowNearMiss() && _nearMissLabel != null)
-            {
-                FxKit.Flash(this, _nearMissLabel, Color.white, 0.4f);
-            }
-
             if (_retryFallbackPulseRoutine != null) StopCoroutine(_retryFallbackPulseRoutine);
             _retryFallbackPulseRoutine = StartCoroutine(RetryFallbackPulseRoutine());
 
@@ -653,6 +652,14 @@ namespace EscapeNine.Runtime.UI
             {
                 _statsCardRt.anchoredPosition = Vector2.zero; // SlideIn の target = ここを静止位置として捕捉させる
                 FxKit.SlideIn(this, _statsCardRt, statsCardOffset, 0.35f);
+            }
+
+            // 「あと1マスで生存」(Swift: shouldShowNearMiss) が出るときだけ、文字を一瞬白く光らせる。
+            // 文字はカードの中にあるので、カードが滑り込み終わってから光らせる (途中だと画面外で光って見えない)。
+            if (ShouldShowNearMiss() && _nearMissLabel != null)
+            {
+                yield return new WaitForSecondsRealtime(0.35f);
+                FxKit.Flash(this, _nearMissLabel, Color.white, 0.4f);
             }
         }
 

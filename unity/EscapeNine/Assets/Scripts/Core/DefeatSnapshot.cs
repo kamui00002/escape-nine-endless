@@ -55,10 +55,14 @@ namespace EscapeNine.Core
 
         /// <summary>鬼に捕まった (同じマス・すれ違い)。助かったマスを求めて残す。</summary>
         /// <param name="forbidden">入ったら負けるマス (Unity 独自: ボス階③威圧のマス。Swift には無いので空)。</param>
+        /// <param name="safeCellsKnown">false = 別のマスを選んでいたら鬼の行き先も変わっていたので、助かったマスが分からない
+        /// (Unity 独自: #2 残像のヴェールで、斜めに動いたターンだけ鬼が Easy で動いたとき)。助かったマスは無しにする。</param>
         public static DefeatSnapshot ForCaught(int playerFrom, int playerTo, int enemyFrom, int enemyTo,
-            ICollection<int> disappeared, ICollection<int> forbidden)
+            ICollection<int> disappeared, ICollection<int> forbidden, bool safeCellsKnown = true)
         {
-            var safe = SafeCellsFor(playerFrom, playerTo, enemyFrom, enemyTo, disappeared, forbidden);
+            var safe = safeCellsKnown
+                ? SafeCellsFor(playerFrom, playerTo, enemyFrom, enemyTo, disappeared, forbidden)
+                : new HashSet<int>();
             return new DefeatSnapshot(playerFrom, playerTo, enemyFrom, enemyTo, disappeared, safe);
         }
 

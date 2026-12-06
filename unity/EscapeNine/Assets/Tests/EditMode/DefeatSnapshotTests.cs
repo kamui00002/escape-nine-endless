@@ -89,6 +89,26 @@ namespace EscapeNine.Tests.EditMode
             CollectionAssert.AreEqual(new[] { 4 }, snap.SafeCells);
         }
 
+        [Test]
+        public void ResidualVeil_DiagonalCatch_NoSafeCells()
+        {
+            // #2 残像のヴェール (Unity 独自レリック): 盗賊が斜めに動いたターンだけ鬼は Easy で動く。
+            // 縦横に動いていれば鬼は別の動き (予告どおり) をしたので、助かったマスは分からない → 出さない。
+            // 36 階 + 選択 Hard → 実効 Hard。鬼 8 は Easy (roll 0.0 で追跡) なら 1 に近い 5 へ。
+            var s = NewSession(CharacterType.Thief, AILevel.Hard);
+            s.Relics.ThiefResidualVeil = true;
+            s.StartGame(36, 1, 8);
+
+            s.PendingPlayerMove = 5; // 1 → 5 は斜め移動
+            Assert.AreEqual(TurnResult.Defeated, s.ResolveTurn());
+            Assert.AreEqual(5, s.EnemyPosition, "前提: 鬼は Easy で 5 へ動いた");
+
+            var snap = s.LastDefeatSnapshot;
+            Assert.IsNotNull(snap, "盤面は残す");
+            CollectionAssert.IsEmpty(snap.SafeCells);
+            Assert.IsFalse(snap.EscapeExisted, "「あと1マス」も出さない");
+        }
+
         // MARK: - 残さない場面 (Swift でも defeatSnapshot は nil のまま)
 
         [Test]
