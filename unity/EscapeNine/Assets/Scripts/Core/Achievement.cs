@@ -41,7 +41,9 @@ namespace EscapeNine.Core
 
         public static string Description(this Achievement a) => a switch
         {
-            Achievement.FirstWin => Loc.T("初めて階層をクリアした"),
+            // 付くのは 100 階をすべてクリアしたときだけなので、Swift の「初めて階層をクリアした」でなく実態どおりの文にする
+            // (2026-12-06 持ち主の判断。unity/PARITY_GAPS.md A)
+            Achievement.FirstWin => Loc.T("初めてゲームをクリアした"),
             Achievement.Floor10 => Loc.T("階層10に到達した"),
             Achievement.Floor25 => Loc.T("階層25に到達した"),
             Achievement.Floor50 => Loc.T("階層50に到達した"),

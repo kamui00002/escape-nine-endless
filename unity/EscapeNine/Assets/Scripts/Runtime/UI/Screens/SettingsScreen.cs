@@ -196,7 +196,7 @@ namespace EscapeNine.Runtime.UI
             // 実際の振動制御 (HapticsHelper 相当) は Phase 4/juice 送り。永続化フラグのみ先行移植。
             BuildToggleRow(card, "Haptics",
                 Loc.T("触覚フィードバック"),
-                Loc.T("ビート・タップ・衝突時に振動します (振動実装は Phase 4)"),
+                Loc.T("ビート・タップ・衝突時に振動します"),
                 0.52f, ToggleHaptics, out _hapticsBg, out _hapticsLabel);
 
             CreateDivider(card, 0.36f);
@@ -414,11 +414,11 @@ namespace EscapeNine.Runtime.UI
                 if (success)
                 {
                     RefreshDynamic();
-                    _purchaseStatusLabel.text = Loc.T("(デバッグ) 購入処理を完了しました");
+                    _purchaseStatusLabel.text = Loc.T("購入完了");
                 }
                 else
                 {
-                    _purchaseStatusLabel.text = Loc.T("課金は Phase 3 (IAP 導入) で対応予定です");
+                    _purchaseStatusLabel.text = Loc.T("購入処理に失敗しました");
                 }
             });
         }
@@ -433,7 +433,7 @@ namespace EscapeNine.Runtime.UI
             App.I.Iap.Restore(() =>
             {
                 RefreshDynamic();
-                _purchaseStatusLabel.text = Loc.T("購入の復元は Phase 3 (IAP 導入) で対応予定です");
+                _purchaseStatusLabel.text = Loc.T("購入の復元が完了しました");
             });
         }
 

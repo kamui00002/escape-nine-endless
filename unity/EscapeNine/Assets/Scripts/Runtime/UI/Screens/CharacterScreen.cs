@@ -449,12 +449,12 @@ namespace EscapeNine.Runtime.UI
                 {
                     App.I.Player.SelectCharacter(type);
                     RefreshCards();
-                    ShowToast(Loc.T("(デバッグ) 購入して選択しました"));
+                    ShowToast(Loc.T("購入完了"));
                 }
                 else
                 {
-                    // 実機では準備中トーストのみ (誤課金の期待を持たせないための明示メッセージ)
-                    ShowToast(Loc.T("購入機能は準備中です。アップデートをお待ちください"));
+                    // 製品版でも出る文なので、開発中の言い回しは使わない (Swift と同じ文。2026-12-06)
+                    ShowToast(Loc.T("購入処理に失敗しました"));
                 }
             });
         }

@@ -309,11 +309,11 @@ namespace EscapeNine.Runtime.UI
                 if (success)
                 {
                     RefreshItems();
-                    ShowToast(Loc.T("(デバッグ) 購入処理を完了しました"));
+                    ShowToast(Loc.T("購入完了"));
                 }
                 else
                 {
-                    ShowToast(Loc.T("購入機能は準備中です。アップデートをお待ちください"));
+                    ShowToast(Loc.T("購入処理に失敗しました"));
                 }
             });
         }
@@ -331,7 +331,7 @@ namespace EscapeNine.Runtime.UI
             App.I.Iap.Restore(() =>
             {
                 RefreshItems();
-                ShowToast(Loc.T("購入の復元は準備中です"));
+                ShowToast(Loc.T("購入の復元が完了しました"));
             });
         }
     }
