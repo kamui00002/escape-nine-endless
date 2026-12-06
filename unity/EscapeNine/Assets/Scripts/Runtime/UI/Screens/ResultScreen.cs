@@ -4,6 +4,8 @@
 // 「離脱口」ではなく「発射台」: 巨大リトライを主役に、シェア/ホームは補助ボタン。
 // Sprint 1 の 5 要素 = 1) 惜しさメーター 2) 巨大リトライ 3) 挑戦時間 4) 自己ベスト誘発演出 5) シェア
 // を静的 UI として移植する (bounceIn / shimmer / glow 等のアニメーション演出は Phase 4 送り)。
+// 統計カードは Swift 998fd33 / 0e00211 (ブランチ claude/sharp-sagan-ynlb48) の形: 到達階層の横に負けた瞬間の盤面
+// (DefeatBoardWidget)、その下に「あと1マスで生存」・挑戦時間・次の目標。
 //
 // レイアウトは全て UIFactory.Place の親比率 0..1 (固定 px 禁止)。
 // 座標系は Unity 左下原点: cy が大きいほど画面上部 (Swift の top-left と逆)。
@@ -37,13 +39,11 @@ namespace EscapeNine.Runtime.UI
             public bool IsVictory;
             public DefeatReason? Reason;    // 敗北時のみ
             public bool IsNewBest;          // Swift: isPersonalBest = floor > previousBest
-            public int PreviousBest;        // 「ベスト: N階」表示用 (永続化前の最高記録)
-            public int BestFloor;           // 「最高記録」表示用 (Swift: max(floor, previousBest))
+            public int PreviousBest;        // 「ベスト: N階」・次の目標の表示用 (永続化前の最高記録)
             public double ElapsedSeconds;   // 挑戦時間
-            public int NearMissDistance;    // 1 = あと1マス (Chebyshev 距離)
             public int PlayerPosition;      // シェア用 (1-9)
             public int EnemyPosition;       // シェア用 (1-9)
-            public string CharacterName;    // 使用キャラクター名
+            public DefeatSnapshot Snapshot; // 負けた瞬間の盤面 (時間切れ・捕まったときだけ。Swift: defeatSnapshot)
         }
 
         private ResultData _data;
@@ -56,14 +56,15 @@ namespace EscapeNine.Runtime.UI
         private TextMeshProUGUI _titleLabel;
         private RectTransform _bestBadge;       // 「自己ベスト!」バッジ (新記録時のみ)
         private TextMeshProUGUI _bestCaptionLabel;         // 「ベスト: N階」(新記録でない時のみ)
+        // 統計カードの中身 (Swift 998fd33 の statsSection: 到達階層の横に負けた盤面、その下に 3 行)。
+        // 出す行が場面で変わるので、位置は ApplyData のたびに LayoutStatsCard で決め直す。
+        private TextMeshProUGUI _floorCaptionLabel;
         private TextMeshProUGUI _floorNumberLabel;
+        private TextMeshProUGUI _defeatLabel;           // 敗因 (到達階層の下)
+        private DefeatBoardWidget _defeatBoard;         // 負けた瞬間の盤面 (Swift: DefeatBoardView)
+        private TextMeshProUGUI _nearMissLabel;         // 「あと1マスで生存だった!」
         private TextMeshProUGUI _elapsedLabel;
-        private TextMeshProUGUI _characterNameLabel;
-        private RectTransform _defeatRow;
-        private TextMeshProUGUI _defeatLabel;
-        private RectTransform _newRecordBadge;  // カード内の「NEW RECORD!」(Swift は自己ベストと二重に出す仕様)
-        private TextMeshProUGUI _bestFloorLabel;
-        private RectTransform _nearMissBanner;  // 「あと1マスで生存だった!」
+        private TextMeshProUGUI _goalLabel;             // 次の目標
         private GameObject _oneTapLayer;        // ワンタップリトライ用透明レイヤー
         private RectTransform _toast;
         private TextMeshProUGUI _toastLabel;
@@ -101,7 +102,6 @@ namespace EscapeNine.Runtime.UI
         private RectTransform _statsCardRt;      // 統計カード (時差 SlideIn 用。Swift: statsSection.slideIn(from:.bottom, delay:0.4))
         private RectTransform _retryButtonRt;    // 巨大リトライボタン (BeatPulse + フォールバックパルス用)
         private Image _bestBadgeImage;           // 「自己ベスト!」バッジの背景 (Flash用)
-        private Image _nearMissBannerImage;      // 惜しさメーターの背景 (Flash用)
 
         private Coroutine _entranceRoutine;
         private Coroutine _newRecordLoopRoutine;
@@ -164,68 +164,41 @@ namespace EscapeNine.Runtime.UI
                 32, UITheme.WithAlpha(UITheme.TextColor, 0.7f));
             UIFactory.Place((RectTransform)_bestCaptionLabel.transform, 0.5f, 0.825f, 0.6f, 0.04f);
 
-            // ---- 統計カード (Swift: statsSection / GameCard) ----
+            // ---- 統計カード (Swift: statsSection / GameCard。998fd33 で組み替えた形) ----
+            // 到達階層 (と敗因) の横に負けた盤面、その下に「あと1マス」・挑戦時間・次の目標。
+            // 使用キャラクター・NEW RECORD!・最高記録の行は Swift と同じく外した (自己ベストは上のバッジで出す)。
+            // 中身の位置とカードの高さは、出す行に合わせて LayoutStatsCard が決める。
             RectTransform card = UIFactory.Panel(safe, "StatsCard", UITheme.BackgroundSecondary);
-            UIFactory.Place(card, 0.5f, 0.615f, 0.84f, 0.30f);
+            UIFactory.Place(card, 0.5f, CardTop - 0.15f, CardWidth, 0.30f); // 仮置き (OnShow で決め直す)
             AddBorder(card, UITheme.WithAlpha(UITheme.GridBorder, 0.5f), 0.008f, 0.012f); // GameCard のゴールド枠
             _statsCardRt = card; // Phase4 juice: タイトルより遅れて SlideIn する時差演出用
 
-            TextMeshProUGUI floorCaption = UIFactory.Label(card, "FloorCaption", "到達階層",
+            _floorCaptionLabel = UIFactory.Label(card, "FloorCaption", "到達階層",
                 32, UITheme.WithAlpha(UITheme.TextColor, 0.7f));
-            // DotGothic16 の実メトリクスで FloorNumber(130pt) と 17px 重なったため間隔を拡大 (W1 監査)
-            UIFactory.Place((RectTransform)floorCaption.transform, 0.5f, 0.93f, 0.9f, 0.10f);
 
             // Swift: AnimatedNumber (0.8 秒カウントアップ) + glow → 静的表示に簡略化 (Phase 4)
             _floorNumberLabel = UIFactory.Label(card, "FloorNumber", "1", 130, UITheme.Available,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place((RectTransform)_floorNumberLabel.transform, 0.5f, 0.76f, 0.9f, 0.20f);
 
-            // 挑戦時間 (Swift: elapsedSeconds > 0 のときのみ表示。stopwatch アイコンは Phase 4)
-            _elapsedLabel = UIFactory.Label(card, "Elapsed", "", 34, UITheme.GoldText);
-            UIFactory.Place((RectTransform)_elapsedLabel.transform, 0.5f, 0.60f, 0.9f, 0.09f);
+            // 敗因 (Swift: result == .lose && defeatReason != nil のときのみ。
+            //  SF Symbols アイコン (exclamationmark.triangle / clock.badge.xmark) は文字だけに簡略化)
+            _defeatLabel = UIFactory.Label(card, "DefeatReason", "", 34, UITheme.Warning);
 
-            // 使用キャラクター (Swift: caption + 名前の 2 トーン HStack。左右 2 ラベルで再現)
-            TextMeshProUGUI charCaption = UIFactory.Label(card, "CharacterCaption", "使用キャラクター",
-                32, UITheme.WithAlpha(UITheme.TextColor, 0.7f), TextAnchor.MiddleRight);
-            UIFactory.Place((RectTransform)charCaption.transform, 0.30f, 0.49f, 0.44f, 0.09f);
-            _characterNameLabel = UIFactory.Label(card, "CharacterName", "", 34, UITheme.GoldText,
-                TextAnchor.MiddleLeft);
-            UIFactory.Place((RectTransform)_characterNameLabel.transform, 0.70f, 0.49f, 0.34f, 0.09f);
+            // 負けた瞬間の盤面 (Swift: result == .lose かつ defeatSnapshot があるときだけ)
+            _defeatBoard = new DefeatBoardWidget(card);
 
-            // 敗因表示 (Swift: result == .lose && defeatReason != nil のときのみ。
-            //  SF Symbols アイコン (exclamationmark.triangle / clock.badge.xmark) は Phase 4 で画像化)
-            _defeatRow = UIFactory.Panel(card, "DefeatRow", UITheme.WithAlpha(UITheme.Warning, 0.10f));
-            UIFactory.Place(_defeatRow, 0.5f, 0.37f, 0.70f, 0.10f);
-            AddBorder(_defeatRow, UITheme.WithAlpha(UITheme.Warning, 0.3f), 0.008f, 0.04f);
-            _defeatLabel = UIFactory.Label(_defeatRow, "Label", "", 34, UITheme.Warning);
-            UIFactory.Place((RectTransform)_defeatLabel.transform, 0.5f, 0.5f, 1f, 1f);
+            // 「別のマスなら助かった」とき。助かったマスは盤面の緑のチェックで示す (Swift: flame アイコンは省略)
+            _nearMissLabel = UIFactory.Label(card, "NearMiss", "あと1マスで生存だった!",
+                40, UITheme.Warning, TextAnchor.MiddleCenter, FontStyle.Bold);
 
-            // NEW RECORD! (Swift: 自己ベストバッジと二重表示のまま残す既存仕様を踏襲)
-            _newRecordBadge = UIFactory.Panel(card, "NewRecordBadge", UITheme.WithAlpha(UITheme.Available, 0.15f));
-            UIFactory.Place(_newRecordBadge, 0.5f, 0.24f, 0.60f, 0.10f);
-            AddBorder(_newRecordBadge, UITheme.WithAlpha(UITheme.Available, 0.5f), 0.010f, 0.05f);
-            TextMeshProUGUI newRecordLabel = UIFactory.Label(_newRecordBadge, "Label", "NEW RECORD!",
-                40, UITheme.Available, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place((RectTransform)newRecordLabel.transform, 0.5f, 0.5f, 1f, 1f);
+            // 挑戦時間 (Swift: elapsedSeconds > 0 のときのみ。caption・textSecondary。stopwatch アイコンは省略)
+            _elapsedLabel = UIFactory.Label(card, "Elapsed", "", 30, UITheme.GoldText);
 
-            // 最高記録 (Swift: 常時表示の控えめ 2 段)
-            TextMeshProUGUI bestCaption = UIFactory.Label(card, "BestCaption", "最高記録",
-                28, UITheme.WithAlpha(UITheme.TextColor, 0.5f));
-            UIFactory.Place((RectTransform)bestCaption.transform, 0.5f, 0.115f, 0.9f, 0.07f);
-            _bestFloorLabel = UIFactory.Label(card, "BestFloor", "", 30, UITheme.GoldText);
-            UIFactory.Place((RectTransform)_bestFloorLabel.transform, 0.5f, 0.048f, 0.9f, 0.07f);
+            // 次の目標 (Swift: nextGoalText。flag アイコンは省略)
+            _goalLabel = UIFactory.Label(card, "NextGoal", "", 38, UITheme.Available);
 
             // TODO(Phase 3): Firebase 未サインイン時の「ハイスコアの保存にはネット接続が必要です」
             //                注記 (Swift: firebaseService.isSignedIn)。Firebase 導入時に追加。
-
-            // ---- 惜しさメーター (Swift: nearMissBanner。敗北 + 隣接死亡時のみ) ----
-            _nearMissBanner = UIFactory.Panel(safe, "NearMissBanner", UITheme.WithAlpha(UITheme.Warning, 0.15f));
-            UIFactory.Place(_nearMissBanner, 0.5f, 0.435f, 0.72f, 0.05f);
-            AddBorder(_nearMissBanner, UITheme.WithAlpha(UITheme.Warning, 0.55f), 0.008f, 0.06f);
-            _nearMissBannerImage = _nearMissBanner.GetComponent<Image>(); // Phase4 juice: 表示時に赤 Flash 1 回
-            TextMeshProUGUI nearMissLabel = UIFactory.Label(_nearMissBanner, "Label", "あと1マスで生存だった!",
-                40, UITheme.Warning, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place((RectTransform)nearMissLabel.transform, 0.5f, 0.5f, 1f, 1f);
 
             // ---- 巨大リトライボタン (Swift: buttonSection の主役、height 96 相当) ----
             // Swift は available→success の対角グラデーション + glow。単色 (中間色) に簡略化 (Phase 4)。
@@ -273,6 +246,86 @@ namespace EscapeNine.Runtime.UI
             _achievementPopup.gameObject.SetActive(false);
 
             TrySubscribe();
+        }
+
+        // MARK: - 統計カードの配置 (セーフエリアの高さに対する比率)
+
+        private const float CardTop = 0.765f;        // カードの上端 (自己ベストバッジの下)
+        private const float CardWidth = 0.84f;
+        private const float CardPadTop = 0.014f;
+        private const float CardPadBottom = 0.016f;
+        /// <summary>到達階層と盤面の段。盤面の一辺は Swift の min(幅 × 0.34, 高さ × 0.18) に近い大きさになる。</summary>
+        private const float TopRowWithBoard = 0.17f;
+        private const float TopRowWithoutBoard = 0.15f;
+        private const float RowGap = 0.006f;
+        private const float NearMissRowHeight = 0.04f;
+        private const float ElapsedRowHeight = 0.032f;
+        private const float GoalRowHeight = 0.04f;
+        /// <summary>盤面を置く領域 (カードの幅に対する比率)。中の盤面はこの領域に収まる正方形。</summary>
+        private const float BoardAreaCenterX = 0.735f;
+        private const float BoardAreaWidth = 0.43f;
+
+        /// <summary>
+        /// 統計カードの中身を、出す行に合わせて上から詰めて置き、カードの高さも合わせる。
+        /// Swift は VStack が中身に合わせて縮むが、uGUI は比率で置くので、ここで計算する。
+        /// 下の行 (あと1マス・挑戦時間・次の目標) は出さないとき詰める。カードの上端は動かさない。
+        /// </summary>
+        private void LayoutStatsCard(bool showBoard, bool showReason, bool showNearMiss, bool showElapsed, bool showGoal)
+        {
+            float topRow = showBoard ? TopRowWithBoard : TopRowWithoutBoard;
+            float height = CardPadTop + topRow + CardPadBottom;
+            if (showNearMiss) height += RowGap + NearMissRowHeight;
+            if (showElapsed) height += RowGap + ElapsedRowHeight;
+            if (showGoal) height += RowGap + GoalRowHeight;
+
+            UIFactory.Place(_statsCardRt, 0.5f, CardTop - height * 0.5f, CardWidth, height);
+
+            // カードの中の位置: 上端からの距離 (セーフエリア比) → カードの比率
+            float y = CardPadTop;
+            void PlaceRow(RectTransform rt, float cx, float top, float w, float h)
+            {
+                UIFactory.Place(rt, cx, 1f - (top + h * 0.5f) / height, w, h / height);
+            }
+
+            // 到達階層の列 (盤面があれば左に寄せ、無ければ真ん中)
+            float columnX = showBoard ? 0.27f : 0.5f;
+            float columnW = showBoard ? 0.50f : 0.90f;
+            // DotGothic16 の実メトリクスで FloorNumber(130pt) と重ならないよう、見出しと数字は段を分ける (W1 監査)
+            float captionH = topRow * 0.22f;
+            float numberH = topRow * 0.46f;
+            float reasonH = topRow * 0.22f;
+            float columnH = captionH + numberH + (showReason ? reasonH : 0f);
+            float columnTop = y + (topRow - columnH) * 0.5f; // 段の中で上下の真ん中に
+            PlaceRow((RectTransform)_floorCaptionLabel.transform, columnX, columnTop, columnW, captionH);
+            PlaceRow((RectTransform)_floorNumberLabel.transform, columnX, columnTop + captionH, columnW, numberH);
+            PlaceRow((RectTransform)_defeatLabel.transform, columnX, columnTop + captionH + numberH, columnW, reasonH);
+
+            PlaceRow(_defeatBoard.Rect, BoardAreaCenterX, y, BoardAreaWidth, topRow);
+            y += topRow;
+
+            if (showNearMiss)
+            {
+                y += RowGap;
+                PlaceRow((RectTransform)_nearMissLabel.transform, 0.5f, y, 0.92f, NearMissRowHeight);
+                y += NearMissRowHeight;
+            }
+            if (showElapsed)
+            {
+                y += RowGap;
+                PlaceRow((RectTransform)_elapsedLabel.transform, 0.5f, y, 0.92f, ElapsedRowHeight);
+                y += ElapsedRowHeight;
+            }
+            if (showGoal)
+            {
+                y += RowGap;
+                PlaceRow((RectTransform)_goalLabel.transform, 0.5f, y, 0.92f, GoalRowHeight);
+            }
+
+            _defeatLabel.gameObject.SetActive(showReason);
+            _defeatBoard.Rect.gameObject.SetActive(showBoard);
+            _nearMissLabel.gameObject.SetActive(showNearMiss);
+            _elapsedLabel.gameObject.SetActive(showElapsed);
+            _goalLabel.gameObject.SetActive(showGoal);
         }
 
         /// <summary>
@@ -365,9 +418,9 @@ namespace EscapeNine.Runtime.UI
                 d.IsVictory = p.Won;
                 d.Reason = p.DefeatReason;
                 d.ElapsedSeconds = p.ElapsedSeconds;
-                d.NearMissDistance = p.NearMissDistance;
                 d.PlayerPosition = p.PlayerPosition;
                 d.EnemyPosition = p.EnemyPosition;
+                d.Snapshot = p.DefeatSnapshot;
                 d.PreviousBest = p.PreviousBest;
                 d.IsNewBest = d.Floor > d.PreviousBest; // Swift: isPersonalBest
             }
@@ -379,9 +432,9 @@ namespace EscapeNine.Runtime.UI
                 d.IsVictory = session != null && session.Status == GameStatus.Win;
                 d.Reason = (session != null) ? session.LastDefeatReason : (DefeatReason?)null;
                 d.ElapsedSeconds = (game != null) ? game.ElapsedSeconds : 0;
-                d.NearMissDistance = (game != null) ? game.NearMissDistance : 0;
                 d.PlayerPosition = (session != null) ? session.PlayerPosition : 0;
                 d.EnemyPosition = (session != null) ? session.EnemyPosition : 0;
+                d.Snapshot = (session != null) ? session.LastDefeatSnapshot : null;
 
                 int stored = (player != null) ? player.HighestFloor : 0;
                 if (_bestBeforeRun >= 0)
@@ -400,18 +453,13 @@ namespace EscapeNine.Runtime.UI
                 }
             }
 
-            // Swift: bestFloor = max(floor, previousBest)。加えて永続化済みの値とも max を取り、
-            // payload の欠損があっても「最高記録」欄が保存値より小さく表示されないよう防御する。
-            d.BestFloor = Math.Max(d.Floor, d.PreviousBest);
-            if (player != null) d.BestFloor = Math.Max(d.BestFloor, player.HighestFloor);
-
-            // リトライ条件 + キャラ名: 終わったランの Session が正 (Swift: GameView が同条件で再スタート)。
+            // リトライ条件 (と盤面に出すキャラ): 終わったランの Session が正 (Swift: GameView が同条件で再スタート)。
+            // デイリーのキャラ縛りでは PlayerState の選択キャラと違うことがあるので、Session を先に見る。
             // Session が無い場合は PlayerState の選択値 (Result 画面上で選択は変わらないため等価)。
             _retryCharacter = (session != null) ? session.CurrentCharacter.Type
                             : (player != null) ? player.SelectedCharacter : CharacterType.Hero;
             _retryLevel = (session != null) ? session.SelectedAILevel
                         : (player != null) ? player.SelectedAILevel : AILevel.Easy;
-            d.CharacterName = Character.GetCharacter(_retryCharacter).Name;
 
             return d;
         }
@@ -433,23 +481,31 @@ namespace EscapeNine.Runtime.UI
             _bestCaptionLabel.gameObject.SetActive(showPrevBest);
             if (showPrevBest)
             {
-                // PostHog実測でリトライ率41%、残り階数の明示が未実装だったため追加 (ベストを「超える」に必要な残り階数)
-                int remaining = _data.PreviousBest + 1 - _data.Floor;
-                if (!_data.IsVictory && remaining >= 1)
-                {
-                    _bestCaptionLabel.text = "ベスト: " + _data.PreviousBest + "階（あと" + remaining + "階!）";
-                }
-                else
-                {
-                    _bestCaptionLabel.text = "ベスト: " + _data.PreviousBest + "階";
-                }
+                // 自己ベストまでの残りは、カードの「次の目標」に出す (Swift 998fd33 と同じ。2026-12-06 オーナー判断で
+                // 旧 Unity 独自の「ベスト: N階（あとN階!）」= 超えるまでの階数 から揃えた)
+                _bestCaptionLabel.text = "ベスト: " + _data.PreviousBest + "階";
             }
 
             // 統計カード
             _floorNumberLabel.text = _data.Floor.ToString();
 
+            // 敗因 (Swift: result == .lose && defeatReason != nil のときのみ)
+            bool showReason = !win && _data.Reason.HasValue;
+            if (showReason)
+            {
+                _defeatLabel.text = _data.Reason.Value == DefeatReason.CaughtByEnemy
+                    ? "敵に捕まった"
+                    : "時間切れ";
+            }
+
+            // 負けた瞬間の盤面 (Swift: result == .lose, let snapshot = defeatSnapshot)
+            bool showBoard = !win && _data.Snapshot != null;
+            if (showBoard) RenderDefeatBoard();
+
+            bool showNearMiss = ShouldShowNearMiss();
+            _nearMissLabel.color = UITheme.Warning; // 前回の表示で光らせている途中に閉じても、色を戻しておく
+
             bool showElapsed = _data.ElapsedSeconds > 0;
-            _elapsedLabel.gameObject.SetActive(showElapsed);
             if (showElapsed)
             {
                 // Swift: Int(elapsedSeconds.rounded()) = 四捨五入 (banker's rounding にしない)
@@ -457,29 +513,48 @@ namespace EscapeNine.Runtime.UI
                 _elapsedLabel.text = "今回の挑戦時間: " + seconds + "秒";
             }
 
-            _characterNameLabel.text = _data.CharacterName;
+            string goal = ResultGoal.NextGoalText(_data.Floor, _data.PreviousBest);
+            bool showGoal = goal != null;
+            if (showGoal) _goalLabel.text = goal;
 
-            // 敗因 (Swift: result == .lose && defeatReason != nil のときのみ)
-            bool showDefeat = !win && _data.Reason.HasValue;
-            _defeatRow.gameObject.SetActive(showDefeat);
-            if (showDefeat)
-            {
-                _defeatLabel.text = _data.Reason.Value == DefeatReason.CaughtByEnemy
-                    ? "敵に捕まった"
-                    : "時間切れ";
-            }
-
-            _newRecordBadge.gameObject.SetActive(_data.IsNewBest);
-            _bestFloorLabel.text = _data.BestFloor + "階層";
-
-            // 惜しさメーター (Swift: shouldShowNearMiss = lose && nearMissDistance == 1)
-            _nearMissBanner.gameObject.SetActive(!win && _data.NearMissDistance == 1);
+            LayoutStatsCard(showBoard, showReason, showNearMiss, showElapsed, showGoal);
 
             // ワンタップリトライ (Swift: oneTapRetryEnabled && result == .lose。設定画面と同一キーを共有)
             bool oneTap = !win && App.I != null && App.I.Player != null && App.I.Player.OneTapRetryEnabled;
             _oneTapLayer.SetActive(oneTap);
 
             HideToast();
+        }
+
+        /// <summary>
+        /// 「あと1マスで生存だった!」を出すか。Swift: shouldShowNearMiss (97b9aa4)。
+        /// 時間切れでは出さない。捕まったときに「別のマスなら助かった」ときだけ (助かったマスは盤面の緑のチェック)。
+        /// </summary>
+        private bool ShouldShowNearMiss()
+        {
+            return !_data.IsVictory
+                && _data.Reason == DefeatReason.CaughtByEnemy
+                && _data.Snapshot != null
+                && _data.Snapshot.EscapeExisted;
+        }
+
+        /// <summary>
+        /// 負けた盤面の絵を決めて描く。Swift: ResultView の DefeatBoardView 呼び出し (0e00211)。
+        /// 捕まった: 自分は目がぐるぐる・鬼はパクッ / 時間切れ: 自分は焦り顔・鬼は得意顔。顔が無いキャラは全身の絵。
+        /// </summary>
+        private void RenderDefeatBoard()
+        {
+            bool caught = _data.Reason == DefeatReason.CaughtByEnemy;
+            string playerSprite = Character.GetCharacter(_retryCharacter).SpriteName;
+            string enemySprite = Floor.GetEnemySprite(_data.Floor);
+
+            Sprite origin = UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName(playerSprite, FaceExpression.Normal));
+            Sprite defeated = UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName(playerSprite,
+                caught ? FaceExpression.Defeated : FaceExpression.Panic));
+            Sprite enemy = UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName(enemySprite,
+                caught ? FaceExpression.Chomp : FaceExpression.Smug));
+
+            _defeatBoard.Render(_data.Snapshot, origin, defeated, enemy);
         }
 
         // MARK: - Phase 4 (juice) 演出 — 発射台型 GameOver
@@ -495,10 +570,10 @@ namespace EscapeNine.Runtime.UI
             if (_newRecordLoopRoutine != null) StopCoroutine(_newRecordLoopRoutine);
             _newRecordLoopRoutine = _data.IsNewBest ? StartCoroutine(NewRecordLoopRoutine()) : null;
 
-            // 惜しさメーター (Swift: shouldShowNearMiss) が出るときだけ赤フラッシュ 1 回
-            if (!_data.IsVictory && _data.NearMissDistance == 1 && _nearMissBannerImage != null)
+            // 「あと1マスで生存」(Swift: shouldShowNearMiss) が出るときだけ、文字を一瞬白く光らせる
+            if (ShouldShowNearMiss() && _nearMissLabel != null)
             {
-                FxKit.Flash(this, _nearMissBannerImage, UITheme.Warning, 0.4f);
+                FxKit.Flash(this, _nearMissLabel, Color.white, 0.4f);
             }
 
             if (_retryFallbackPulseRoutine != null) StopCoroutine(_retryFallbackPulseRoutine);
@@ -582,23 +657,23 @@ namespace EscapeNine.Runtime.UI
         }
 
         /// <summary>
-        /// NEW RECORD! の間、2 秒周期で控えめに祝福を繰り返す: バッジのパンチ + 金の破片バースト +
-        /// 自己ベストバッジのフラッシュ。無限ループだが OnHide / 画面非活性で必ず止まる。
+        /// 自己ベスト更新の間、2 秒周期で控えめに祝福を繰り返す: 「自己ベスト!」バッジのパンチ + 金の破片バースト +
+        /// フラッシュ。無限ループだが OnHide / 画面非活性で必ず止まる。
+        /// (カード内の「NEW RECORD!」は Swift 998fd33 に合わせて外したので、上の「自己ベスト!」バッジで祝う)
         /// </summary>
         private IEnumerator NewRecordLoopRoutine()
         {
             // 再入防御: 中断された前回ループの残り scale を静止値へ揃えてから開始する。
-            _newRecordBadge.localScale = Vector3.one;
+            _bestBadge.localScale = Vector3.one;
 
-            // カード (バッジの親) の SlideIn 演出が落ち着くまで初回バーストを待つ (EntranceRoutine の
-            // 合計尺 ≈ 0.3 + 0.15 + 0.35 秒に合わせる)。バッジがまだオフスクリーン付近にある間に
-            // 破片が散ると見た目が揃わないため。
+            // タイトルとカードの登場演出が落ち着くまで初回バーストを待つ (EntranceRoutine の
+            // 合計尺 ≈ 0.3 + 0.15 + 0.35 秒に合わせる)。
             yield return new WaitForSecondsRealtime(0.8f);
 
             while (true)
             {
-                FxKit.PunchScale(this, _newRecordBadge, 0.12f, 0.4f);
-                if (FxLayer.I != null) FxLayer.I.BurstAt(_newRecordBadge, UITheme.Available, 10, 500f);
+                FxKit.PunchScale(this, _bestBadge, 0.12f, 0.4f);
+                if (FxLayer.I != null) FxLayer.I.BurstAt(_bestBadge, UITheme.Available, 10, 500f);
                 if (_bestBadgeImage != null) FxKit.Flash(this, _bestBadgeImage, UITheme.GoldText, 0.5f);
                 yield return new WaitForSecondsRealtime(2.0f);
             }

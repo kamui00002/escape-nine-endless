@@ -42,6 +42,10 @@ namespace EscapeNine.Runtime.UI
         /// <summary>敗北時の敵との Chebyshev 距離 (1 = 「あと 1 マスで生存」表示用)。Swift: nearMissDistance</summary>
         public int NearMissDistance;
 
+        /// <summary>負けた瞬間の盤面 (リザルトの小さな盤面と「あと1マス」用)。時間切れ・捕まったとき以外は null。
+        /// Swift: defeatSnapshot (998fd33)</summary>
+        public DefeatSnapshot DefeatSnapshot;
+
         /// <summary>終了時のプレイヤー位置 (9マス絵文字シェア用)。Swift: playerPosition</summary>
         public int PlayerPosition;
 

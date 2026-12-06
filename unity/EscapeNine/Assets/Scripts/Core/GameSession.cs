@@ -56,6 +56,8 @@ namespace EscapeNine.Core
         public int ComboCount { get; set; }
         public SpecialRule CurrentSpecialRule { get; set; } = SpecialRule.None;
         public DefeatReason? LastDefeatReason { get; private set; }
+        /// <summary>負けた瞬間の盤面 (リザルトの小さな盤面用)。時間切れ・捕まったときだけ残し、それ以外は null。Swift: defeatSnapshot</summary>
+        public DefeatSnapshot LastDefeatSnapshot { get; private set; }
         public bool DailyChallengeMode { get; set; }
         public List<ChallengeCondition> DailyChallengeConditions { get; set; } = new List<ChallengeCondition>();
 
@@ -174,6 +176,7 @@ namespace EscapeNine.Core
             EnemyStoppedTurns = 0;
             ShieldActive = false;
             LastDefeatReason = null;
+            LastDefeatSnapshot = null;
             ComboCount = 0;
             // #11 影の抜け道 (5aカタログ外だがフックとして実装)。Relics.None なら常に0のため実質no-op。
             _disappearForgivenessRemainingThisFloor = Relics.DisappearForgivenessPerFloor;
@@ -238,6 +241,7 @@ namespace EscapeNine.Core
             EnemyStoppedTurns = 0;
             ShieldActive = false;
             LastDefeatReason = null;
+            LastDefeatSnapshot = null;
             // 注意: comboCount は Swift の nextFloor でもリセットしない (階層跨ぎで継続)
             // #11 影の抜け道 (5aカタログ外だがフックとして実装)。Relics.None なら常に0のため実質no-op。
             _disappearForgivenessRemainingThisFloor = Relics.DisappearForgivenessPerFloor;
@@ -299,7 +303,8 @@ namespace EscapeNine.Core
             // 移動先未選択 → 時間切れ
             if (PendingPlayerMove == null)
             {
-                return Defeat(DefeatReason.TimeOut);
+                return Defeat(DefeatReason.TimeOut,
+                    DefeatSnapshot.ForTimeOut(PlayerPosition, EnemyPosition, DisappearedCells));
             }
             int next = PendingPlayerMove.Value;
 
@@ -340,7 +345,9 @@ namespace EscapeNine.Core
 
             // Phase 5c ③威圧パターン: TemporaryBossZone は DisappearedCells と独立した一時集合のため、
             // 消失マス救済系レリック (#11 影の抜け道 等) の対象にしない (§5.3の意図的な仕様決定)。
-            if (TemporaryBossZone.Contains(next))
+            // 鬼が動く前の位置で決まるので、ここで一度だけ取っておく (乱数は使わない)。負けた盤面の「助かったマス」にも使う。
+            HashSet<int> bossZone = TemporaryBossZone;
+            if (bossZone.Contains(next))
             {
                 return Defeat(DefeatReason.CaughtByEnemy);
             }
@@ -398,7 +405,9 @@ namespace EscapeNine.Core
                 }
                 else
                 {
-                    return Defeat(DefeatReason.CaughtByEnemy);
+                    // 別のマスを選んでいれば助かったか (Swift 998fd33: defeatSnapshot.safeCells / escapeExistedOnDefeat)
+                    return Defeat(DefeatReason.CaughtByEnemy,
+                        DefeatSnapshot.ForCaught(previousPlayer, next, previousEnemy, nextEnemy, DisappearedCells, bossZone));
                 }
             }
 
@@ -502,9 +511,10 @@ namespace EscapeNine.Core
             return mask;
         }
 
-        private TurnResult Defeat(DefeatReason reason)
+        private TurnResult Defeat(DefeatReason reason, DefeatSnapshot snapshot = null)
         {
             LastDefeatReason = reason;
+            LastDefeatSnapshot = snapshot;
             Status = GameStatus.Lose;
             return TurnResult.Defeated;
         }

@@ -1940,6 +1940,7 @@ namespace EscapeNine.Runtime.UI
                 DefeatReason = session.LastDefeatReason,
                 ElapsedSeconds = game.ElapsedSeconds,
                 NearMissDistance = game.NearMissDistance,
+                DefeatSnapshot = session.LastDefeatSnapshot,
                 PlayerPosition = session.PlayerPosition,
                 EnemyPosition = session.EnemyPosition,
                 // 未取得 (-1) は Swift の previousBest 既定値 0 (= 新記録扱いの安全側) に倒す
