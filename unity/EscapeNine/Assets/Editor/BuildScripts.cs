@@ -41,8 +41,9 @@ namespace EscapeNine.EditorTools
         // 2026-12-05 時点の ASC 最大は 1.5.9 (build 23・期限切れ) → 1.5.10 (build 24)。
         // トレイン運用 (memory version_train_scheme): 1.5.x トレイン。upload で altool 90186 (train closed) が
         // 出たら MARKETING_VERSION を次番号へ上げて再アップロード (build 番号も +1)。
-        private const string IosMarketingVersion = "1.5.10";
-        private const string IosBuildNumber = "25"; // 2026-12-06: 1.5.10 (24) の次。キャラの新しい絵・顔アイコン入り
+        // 2026-12-07: 1.2.6 (= 1.5.10 build 25) が App Store で承認され、トレイン 1.5.10 は閉じた → 1.5.11 へ。
+        private const string IosMarketingVersion = "1.5.11";
+        private const string IosBuildNumber = "26"; // 2026-12-07: 英語対応・鬼の予告・負けた盤面・実績の直し入り
         // ホーム画面用アイコン (IconKind.Application) の素材。App Store 用 1024 (IconPostProcess) と同じ鬼の顔。
         // Player Settings のアイコン枠が空だと Unity の既定ロゴがホーム画面に出る (build 22 で実際に出ていた)。
         private const string IosAppIconAssetPath = "Assets/Editor/AdsBuild/AppStoreIcon1024.png";
