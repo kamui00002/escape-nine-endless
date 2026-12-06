@@ -128,14 +128,9 @@ namespace EscapeNine.EditorTools
 
             try
             {
+                if (!EnsureIosTargetOrStop(resultMarkerPath, outputPath)) return;
                 UrpBootstrap.EnsureConfigured();
                 ApplyIosPlayerSettings();
-
-                // iOS ターゲットが非アクティブなら切り替える (BuildPlayer は非アクティブターゲットを弾く)。
-                if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
-                {
-                    EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
-                }
 
                 var options = new BuildPlayerOptions
                 {
@@ -179,17 +174,13 @@ namespace EscapeNine.EditorTools
 
             try
             {
+                if (!EnsureIosTargetOrStop(resultMarkerPath, outputPath)) return;
                 UrpBootstrap.EnsureConfigured();
                 ApplyIosPlayerSettings();
                 PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK; // ← 実機用との唯一の差
                 // Apple シリコンの Mac のシミュレータは arm64。既定の x86_64 のままだと Xcode 27 が
                 // どのシミュレータも「対応外」として弾く (2026-12-06 に実際に踏んだ)。
                 PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
-
-                if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
-                {
-                    EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
-                }
 
                 var options = new BuildPlayerOptions
                 {
@@ -254,6 +245,30 @@ namespace EscapeNine.EditorTools
             }
             PlayerSettings.SetIcons(NamedBuildTarget.iOS, icons, IconKind.Application);
             Debug.Log($"[BuildScripts] iOS アプリアイコンを {sizes.Length} 枠に設定: {IosAppIconAssetPath}");
+        }
+
+        /// <summary>
+        /// iOS 用の後処理 (Editor/AdsBuild/ の PostProcessBuild: PrivacyInfo・ATT の文・アイコン・言語対応など) は
+        /// #if UNITY_IOS の中にあり、対象を iOS にしてコンパイルし直したときに初めて読み込まれる。
+        /// Mac 版のビルドの後など、対象が iOS でないまま同じ回の中で切り替えて書き出すと、古い対象で
+        /// コンパイルされた Editor コードのまま BuildPlayer が走り、後処理が 1 つも走らないのに「成功」になる
+        /// (2026-12-06 に実際に踏んだ。PrivacyInfo も ATT の文も無い Xcode プロジェクトができ、
+        ///  そのまま出すと ITMS-91064 で却下される版になる)。
+        /// そのため iOS 用にコンパイルされていなければ、切り替えだけして書き出さずに止め、もう一度流してもらう。
+        /// </summary>
+        private static bool EnsureIosTargetOrStop(string markerPath, string outputPath)
+        {
+#if UNITY_IOS
+            if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.iOS) return true;
+#endif
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
+            string line = "result=Failed errors=1 warnings=0 sizeMB=0 path=" + outputPath
+                + " reason=対象を iOS に切り替えただけで書き出していない。iOS 用の後処理を読み込ませるため、同じコマンドをもう一度流すこと";
+            File.WriteAllText(markerPath, line);
+            Debug.LogError("[BuildScripts] " + line);
+            // CLI (-batchmode) では終了コードでも失敗を伝える (後続の手順が古い Xcode プロジェクトで進まないように)
+            if (Application.isBatchMode) EditorApplication.Exit(1);
+            return false;
         }
 
         private static void WriteResultMarker(string markerPath, BuildReport report, string outputPath)
