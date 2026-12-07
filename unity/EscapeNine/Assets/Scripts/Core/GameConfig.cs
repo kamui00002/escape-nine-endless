@@ -56,6 +56,13 @@ namespace EscapeNine.Core
         // Skill Settings
         public const int SkillResetInterval = 10; // 10階層ごとにスキルリセット
 
+        // 全画面広告の頻度 (Swift: Constants.interstitial*。判定は InterstitialPolicy)
+        public const int InterstitialFreeGames = 3;                  // 最初の N プレイは出さない
+        public const int InterstitialEveryNGames = 3;                // 以降 N 回に 1 回
+        public const double InterstitialMinIntervalSeconds = 90.0;   // 前回の表示から最低これだけ空ける
+        /// <summary>リザルトが出てから全画面広告を出すまでの秒数。Swift: ResultView の asyncAfter(.now() + 0.5)</summary>
+        public const float InterstitialDelaySeconds = 0.5f;
+
         // 実績の条件。Swift: Constants.achievementSpeedBPM / achievementNoSkillFloor / achievementSurvivorFloor
         // (sharp-sagan 97b9aa4。BPM100 は 36 階、BPM180 だと 89 階で、180 では成立しにくいため Swift で下げた値)
         public const double AchievementSpeedBPM = 100.0;

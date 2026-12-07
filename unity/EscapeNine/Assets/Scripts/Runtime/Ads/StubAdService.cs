@@ -55,6 +55,11 @@ namespace EscapeNine.Runtime.Ads
             Debug.Log("[StubAdService] バナー広告を非表示 (本物SDK未導入・no-op)");
         }
 
+        /// <summary>出せる広告は無い。true にすると InterstitialGate が「見せた」と数えてしまう。</summary>
+        public bool IsInterstitialReady => false;
+
+        public void PrepareInterstitial() { }
+
         public void ShowInterstitial(Action onClosed = null)
         {
             if (AdsRemoved)

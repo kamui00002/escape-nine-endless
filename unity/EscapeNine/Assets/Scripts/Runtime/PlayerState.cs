@@ -25,6 +25,7 @@ namespace EscapeNine.Runtime
         private const string UnlockedCharactersKey = "unlockedCharacters";
         private const string SelectedCharacterKey = "selectedCharacter";
         private const string AdRemovedKey = "adRemoved";
+        private const string AdGamesPlayedCountKey = "adGamesPlayedCount"; // Swift: AdMobService.gamesPlayedKey (97b9aa4)
         private const string BgmVolumeKey = "bgmVolume";
         private const string SeVolumeKey = "seVolume"; // Swift: PlayerViewModel は "seVolume" (AudioManager 側の "sfxVolume" とは別キーだった負債を PlayerViewModel 側に統一)
         private const string IsBgmEnabledKey = "isBGMEnabled";
@@ -74,6 +75,9 @@ namespace EscapeNine.Runtime
         public CharacterType SelectedCharacter { get; set; } = CharacterType.Hero;
 
         public bool AdRemoved { get; set; }
+
+        /// <summary>終わったゲームの回数 (全画面広告の頻度に使う)。Swift と同じく広告削除済みでも数える。</summary>
+        public int AdGamesPlayedCount { get; private set; }
 
         /// <summary>BGM 音量 0..1。デフォルトは GameConfig.DefaultVolume (Swift: Constants.defaultVolume)。</summary>
         public float BgmVolume { get; set; } = (float)GameConfig.DefaultVolume;
@@ -181,6 +185,7 @@ namespace EscapeNine.Runtime
             }
 
             AdRemoved = GetBool(AdRemovedKey, false);
+            AdGamesPlayedCount = Mathf.Max(0, PlayerPrefs.GetInt(AdGamesPlayedCountKey, 0));
             BgmVolume = PlayerPrefs.GetFloat(BgmVolumeKey, (float)GameConfig.DefaultVolume);
             SfxVolume = PlayerPrefs.GetFloat(SeVolumeKey, (float)GameConfig.DefaultVolume);
             IsBgmEnabled = GetBool(IsBgmEnabledKey, true);
@@ -250,6 +255,7 @@ namespace EscapeNine.Runtime
             PlayerPrefs.SetString(UnlockedCharactersKey, string.Join(",", UnlockedCharacters.Select(c => c.RawValue())));
             PlayerPrefs.SetString(SelectedCharacterKey, SelectedCharacter.RawValue());
             SetBool(AdRemovedKey, AdRemoved);
+            PlayerPrefs.SetInt(AdGamesPlayedCountKey, AdGamesPlayedCount);
             PlayerPrefs.SetFloat(BgmVolumeKey, BgmVolume);
             PlayerPrefs.SetFloat(SeVolumeKey, SfxVolume);
             SetBool(IsBgmEnabledKey, IsBgmEnabled);
@@ -346,6 +352,14 @@ namespace EscapeNine.Runtime
             {
                 UnlockCharacter(CharacterType.Thief);
             }
+        }
+
+        /// <summary>終わったゲームを 1 回数えて保存し、今回を含む回数を返す。InterstitialGate だけが呼ぶ。</summary>
+        public int AddAdGamePlayed()
+        {
+            AdGamesPlayedCount++;
+            Save();
+            return AdGamesPlayedCount;
         }
 
         public void RemoveAds()

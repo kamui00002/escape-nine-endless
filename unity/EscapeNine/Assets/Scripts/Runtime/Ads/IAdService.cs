@@ -23,8 +23,14 @@ namespace EscapeNine.Runtime.Ads
         /// <summary>バナー広告を非表示にする (画面離脱時)。</summary>
         void HideBanner();
 
+        /// <summary>インタースティシャル広告をすぐ出せるか (Swift: isInterstitialAdReady)。</summary>
+        bool IsInterstitialReady { get; }
+
+        /// <summary>出せる広告が無ければ読み込みを始める (読み込み中・準備済み・広告削除済みなら何もしない)。</summary>
+        void PrepareInterstitial();
+
         /// <summary>
-        /// インタースティシャル広告を表示する。ゲームオーバー→リトライ時に呼ぶ (Swift: InterstitialAdPresenter)。
+        /// インタースティシャル広告を表示する。出すかどうかと時機は InterstitialGate が決めるので、画面から直接呼ばない。
         /// AdsRemoved 時、または広告が準備できていない時は即座に onClosed を呼ぶ (Swift: completion(true) 相当)。
         /// onClosed は必ず呼ばれる契約 — 呼び出し側はこれを「リトライ続行」の合図として使うため、
         /// 実装側で握り潰してはならない (silent failure 禁止)。

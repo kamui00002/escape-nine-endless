@@ -39,7 +39,7 @@ namespace EscapeNine.Runtime.Ads
         /// <summary>ATT Authorized 完了前は false 固定 (npa=1 を全リクエストに付与)。ATT Authorized 完了時のみ true。</summary>
         private bool _personalizedAdsAllowed;
 
-        // ShowInterstitial() の呼び出し元 (ResultScreen.TriggerRetry の continueRetry 等) の
+        // ShowInterstitial() の呼び出し元 (InterstitialGate 経由の「もう一回」の続きなど) の
         // onClosed をロード時点で登録したイベントハンドラから呼ぶための橋渡し。
         // 同時に表示中のインタースティシャルは高々 1 本 (呼び出し元も単一フローのため static 化不要)。
         private Action _pendingInterstitialOnClosed;
@@ -136,6 +136,20 @@ namespace EscapeNine.Runtime.Ads
 
         // MARK: - Interstitial Ad
 
+        public bool IsInterstitialReady => _interstitialAd != null && _interstitialAd.CanShowAd();
+
+        public void PrepareInterstitial()
+        {
+            if (IsInterstitialReady) return;
+            if (_interstitialAd != null)
+            {
+                // 読み込めたが、もう出せない広告。持ったままだと LoadInterstitial が「ロード済み」と見て読み直さない
+                _interstitialAd.Destroy();
+                _interstitialAd = null;
+            }
+            LoadInterstitial();
+        }
+
         private void LoadInterstitial()
         {
             if (AdsRemoved || _isInterstitialLoading || _interstitialAd != null)
@@ -220,11 +234,11 @@ namespace EscapeNine.Runtime.Ads
                 return;
             }
 
-            if (_interstitialAd == null || !_interstitialAd.CanShowAd())
+            if (!IsInterstitialReady)
             {
                 Debug.LogWarning("[AdMobService] インタースティシャル広告が準備できていません - 即座にクローズ扱い");
                 onClosed?.Invoke();
-                LoadInterstitial(); // 次回に備えて読み込み直す
+                PrepareInterstitial(); // 次回に備えて読み込み直す
                 return;
             }
 

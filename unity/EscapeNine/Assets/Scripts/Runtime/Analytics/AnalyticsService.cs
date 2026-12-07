@@ -42,6 +42,7 @@ namespace EscapeNine.Runtime.Analytics
         private const string EventTutorialComplete = "eg_tutorial_complete";
         private const string EventPurchase = "purchase";
         private const string EventFirstMove = "eg_first_move";
+        private const string EventInterstitialShown = "eg_interstitial_shown";
 
         // MARK: - Parameter Keys (Swift: AnalyticsParam と厳密一致、スネークケース)
         private const string ParamFloor = "floor";
@@ -59,6 +60,7 @@ namespace EscapeNine.Runtime.Analytics
         private const string ParamValue = "value";
         private const string ParamCurrency = "currency";
         private const string ParamSecondsSinceStart = "seconds_since_start";
+        private const string ParamGamesPlayed = "games_played";
 
         private string _distinctId;
 
@@ -177,6 +179,15 @@ namespace EscapeNine.Runtime.Analytics
             {
                 { ParamFloor, floor },
                 { ParamSecondsSinceStart, secondsSinceStart }
+            });
+        }
+
+        /// <summary>`eg_interstitial_shown` を送信する。全画面広告を出す直前に InterstitialGate が呼び出す。</summary>
+        public void LogInterstitialShown(int gamesPlayed)
+        {
+            Log(EventInterstitialShown, new Dictionary<string, object>
+            {
+                { ParamGamesPlayed, gamesPlayed }
             });
         }
 

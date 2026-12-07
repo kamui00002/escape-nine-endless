@@ -33,6 +33,9 @@ namespace EscapeNine.Runtime
         /// </summary>
         public IAdService Ads;
 
+        /// <summary>全画面広告を出すかどうかと時機。画面は Ads.ShowInterstitial を直接呼ばず、ここを通す。</summary>
+        public InterstitialGate Interstitials;
+
         /// <summary>
         /// 課金サービスの継ぎ目 (IAP groundwork)。現状は StubIapService (no-op、Editor/DevBuild のみ
         /// 擬似成功) のみ。ネイティブ SDK (Unity IAP) 導入時はここの生成箇所を実装クラスに
@@ -119,6 +122,7 @@ namespace EscapeNine.Runtime
             // 広告はスマホ専用なので、デスクトップでは何もしない StubAdService に差し替える (画面確認用ビルドのため)。
             Ads = new StubAdService(Player);
 #endif
+            Interstitials = new InterstitialGate(Ads, Player, Analytics);
             Ads.Initialize();
             // ATT はアプリ起動につき 1 回 (Awake は App シングルトン確立時にしか通らないため自然に once-only)。
             Ads.RequestTrackingAuthorization();

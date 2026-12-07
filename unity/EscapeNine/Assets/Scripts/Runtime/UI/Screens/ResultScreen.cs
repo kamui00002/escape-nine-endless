@@ -103,6 +103,11 @@ namespace EscapeNine.Runtime.UI
         private RectTransform _retryButtonRt;    // 巨大リトライボタン (BeatPulse + フォールバックパルス用)
         private Image _bestBadgeImage;           // 「自己ベスト!」バッジの背景 (Flash用)
 
+        // ---- 全画面広告 (出すかどうかは InterstitialGate が決める) ----
+        private Coroutine _interstitialRoutine;
+        private bool _gameEndRegistered; // このリザルトを数えたか (OnShow だけ送り直されても 2 回数えない。Swift: adShown)
+        private bool _left;              // 「もう一回」「ホーム」で先へ進んだか (広告が開く途中の連打で 2 回進まない)
+
         private Coroutine _entranceRoutine;
         private Coroutine _newRecordLoopRoutine;
         private Coroutine _retryFallbackPulseRoutine;
@@ -369,11 +374,28 @@ namespace EscapeNine.Runtime.UI
             }
 
             // Swift: onAppear の Haptic (win=heavy / lose=medium) は Phase 4 送り。
-            // Swift: InterstitialAdPresenter.show (表示 0.5 秒後) は Phase 3 (広告) のため置かない。
+
+            // 全画面広告は毎回は出さない。出す回だけ、リザルトを 0.5 秒見せてから出す (Swift: ResultView.onAppear)
+            _left = false;
+            if (!_gameEndRegistered && App.I != null && App.I.Interstitials != null)
+            {
+                _gameEndRegistered = true;
+                App.I.Interstitials.RegisterGameEnd();
+                if (App.I.Interstitials.IsPending) _interstitialRoutine = StartCoroutine(InterstitialRoutine());
+            }
+        }
+
+        private IEnumerator InterstitialRoutine()
+        {
+            yield return new WaitForSecondsRealtime(GameConfig.InterstitialDelaySeconds);
+            _interstitialRoutine = null;
+            App.I.Interstitials.ShowPending();
         }
 
         public override void OnHide()
         {
+            _gameEndRegistered = false;
+            if (_interstitialRoutine != null) { StopCoroutine(_interstitialRoutine); _interstitialRoutine = null; }
             HideToast();
             StopEntranceEffects();
             if (_achievementPopup != null) _achievementPopup.gameObject.SetActive(false);
@@ -719,10 +741,7 @@ namespace EscapeNine.Runtime.UI
             App.I.Analytics.LogRetryTapped(_data.Floor, Time.realtimeSinceStartup - _shownAtRealtime);
             App.I.Audio.PlaySfx("button_tap");
 
-            // インタースティシャル広告 (Swift: InterstitialAdPresenter.show)。表示完了 (または
-            // AdsRemoved / 広告未準備による即時クローズ) 後に本来のリトライ処理を続行する。
-            // App.I.Ads が未生成 (テスト等) の場合は広告を挟まず直接リトライする。
-            System.Action continueRetry = () =>
+            LeaveAfterPendingAd(() =>
             {
                 // 選んでいるキャラと難易度で 1 階から即再スタート → Game 画面へ (デイリーのあとも普通のラン)。
                 // GameScreen の契約 (GameScreen.cs 冒頭コメント):
@@ -733,16 +752,24 @@ namespace EscapeNine.Runtime.UI
                 //   GameScreen.BeginRun がもう一度 StartNewRun してしまうため (二重開始)。
                 App.I.Game.RetryRun();
                 App.I.Router.Show(ScreenId.Game);
-            };
+            });
+        }
 
-            if (App.I.Ads != null)
+        /// <summary>
+        /// リザルトを離れる。広告が 0.5 秒の待ちの途中なら先に出し、閉じてから進む (ゲーム中に広告がかぶさらないように)。
+        /// 待っている広告が無ければすぐ進む。
+        /// </summary>
+        private void LeaveAfterPendingAd(Action leave)
+        {
+            void LeaveOnce()
             {
-                App.I.Ads.ShowInterstitial(onClosed: continueRetry);
+                if (_left) return;
+                _left = true;
+                leave();
             }
-            else
-            {
-                continueRetry();
-            }
+
+            if (App.I.Interstitials != null) App.I.Interstitials.ShowPending(LeaveOnce);
+            else LeaveOnce();
         }
 
         /// <summary>ホームへ戻る。Swift: onHome (resetGame + メニュー BGM 復帰は QuitToHome が担う)</summary>
@@ -752,8 +779,11 @@ namespace EscapeNine.Runtime.UI
 
             App.I.Analytics.LogHomeTapped(_data.Floor);
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Game.QuitToHome();
-            App.I.Router.Show(ScreenId.Home);
+            LeaveAfterPendingAd(() =>
+            {
+                App.I.Game.QuitToHome();
+                App.I.Router.Show(ScreenId.Home);
+            });
         }
 
         /// <summary>
