@@ -182,7 +182,9 @@ namespace EscapeNine.Runtime.UI
                 new PageDef
                 {
                     Title = Loc.T("リズムに乗る"),
-                    Subtitle = Loc.T("カウントダウンに合わせて移動先をタップ。間に合わないと時間切れでゲームオーバー"),
+                    // 1〜3 階 (NoTimeoutFloorLimit) は時間切れで負けないので、いつから負けるかを書く
+                    Subtitle = Loc.F("カウントダウンに合わせて移動先をタップ。階層 %lld からは、間に合わないと時間切れでゲームオーバー",
+                        GameConfig.NoTimeoutFloorLimit + 1),
                     Caption = Loc.F("%@ → 移動!", countdownText),
                     PlayerPos = 5,
                     Highlighted = Adjacent4(5),
@@ -224,7 +226,7 @@ namespace EscapeNine.Runtime.UI
                 new PageDef
                 {
                     Title = Loc.T("階層クリア"),
-                    Subtitle = Loc.F("周囲のマスをタップして %lld ターン逃げ切ろう。本当の旅が始まる",
+                    Subtitle = Loc.F("光るマスをタップして %lld ターン逃げ切ろう。本番はカウントが 0 になる前に選ぶ",
                         TutorialConstants.TutorialClearTurns),
                     Caption = Loc.T("影に捕まらないよう、何階まで逃げ切れるか挑戦しましょう"),
                     Playable = true,
@@ -633,9 +635,13 @@ namespace EscapeNine.Runtime.UI
         {
             App.I.Analytics.LogTutorialComplete(Time.realtimeSinceStartup - _startedAtRealtime);
             var player = App.I.Player;
-            player.HasSeenTutorial = true;
-            player.HasSeenTutorialV11 = true;
-            player.Save();
+            if (player.CompleteTutorial())
+            {
+                // 初回は、ホームで迷わせずそのまま 1 階へ (スキップした人も同じ。Swift 97b9aa4)
+                App.I.Game.StartNewRun(player.SelectedCharacter, player.SelectedAILevel);
+                App.I.Router.Show(ScreenId.Game);
+                return;
+            }
 
             // Swift は isPresented=false で fullScreenCover を閉じる → Unity では Home へ戻す。
             // ホームの「遊び方」から開いた場合も Home へ戻る (単純さ優先の意図的差分)。

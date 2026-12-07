@@ -24,6 +24,37 @@ namespace EscapeNine.Tests.EditMode
             PlayerPrefs.DeleteAll();
         }
 
+        // MARK: - 初回はチュートリアルのあとそのまま 1 階へ (Swift 97b9aa4: hasPlayedFirstGame)
+
+        [Test]
+        public void CompleteTutorial_FirstLaunch_GoesStraightToGame()
+        {
+            var state = new PlayerState();
+            Assert.IsTrue(state.CompleteTutorial());
+
+            var saved = new PlayerState();
+            Assert.IsTrue(saved.HasSeenTutorial);
+            Assert.IsTrue(saved.HasSeenTutorialV11);
+            Assert.IsFalse(saved.HasPlayedFirstGame, "印を立てるのはゲームを始めたとき");
+        }
+
+        [Test]
+        public void CompleteTutorial_ReopenedFromHowTo_ReturnsHome()
+        {
+            // 1.2.6 までの人: チュートリアルは見たが、hasPlayedFirstGame のキーは無い
+            var existing = new PlayerState { HasSeenTutorial = true, HasSeenTutorialV11 = true };
+            Assert.IsFalse(existing.HasPlayedFirstGame, "前提");
+            Assert.IsFalse(existing.CompleteTutorial(), "「遊び方」を閉じただけでゲームを始めない");
+        }
+
+        [Test]
+        public void CompleteTutorial_AlreadyPlayed_ReturnsHome()
+        {
+            var state = new PlayerState { HasPlayedFirstGame = true };
+            state.Save();
+            Assert.IsFalse(new PlayerState().CompleteTutorial());
+        }
+
         // MARK: - デフォルト値 (Swift の初期値と一致すること)
 
         [Test]

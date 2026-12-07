@@ -41,11 +41,10 @@
 | B-6 | 色覚多様性配慮（斜線+アイコン） | Unity ゼロ | iOS も実質オンボーディング Step2 限定。両版とも本編の危険表示は色依存 — 対応するなら両版同時に |
 | B-8 | **Game Center** | 未実装（意図的・将来やりたい） | Unity は世界ランキングを **Firebase Firestore REST** で実装、**Game Center は未使用**（`GameController.cs:1032`/`RankingStore.cs`/`RankingScreen.cs` は TODO コメントのみ）。Swift 版のリーダーボード `highestfloor` は Unity 未結線。**2026-07-19 App Store 提出は ASC で Game Center オフ**（build22 に game-center entitlement 無し・オーナー決定）。将来実装は entitlement 付与(PostProcess)+GameKit スコア送信の TODO 結線。詳細: memory `gamecenter-deferred` |
 | B-10 | Swift ブランチ `claude/sharp-sagan-ynlb48` の残り | 未移植・一部未確認 | ① 英語対応 (0ce1830) は画面の文・辞書・テストまで移植済み (2026-12-06)。iOS の Info.plist 側 (トラッキング許可文の英語・対応言語の表示) と英語での見た目の確認は残り ②③ の「未確認」は 2026-12-07 の監査で確かめ、未移植と分かったものを B-12〜B-20 に分けた。移植済みと確認できたもの: 曲の使い分けと効果音 5 種・キャラの絵・リザルトの作り・チュートリアルの 4 方向・ナイトのランキング許可（rules がデプロイ済みかは未確認）。実績の判定は fe70fc6 で移植済み。このブランチにある古い Swift のファイルは直していない |
-| B-14 | 入口の離脱対策 (Swift 97b9aa4) | 一部移植 | ①② は 2026-12-08 に移植済み（1〜3 階の足踏み・各階の最初の 1 手を待つ）。③④⑤ も同日に移植済み（GO! 中の入力・2 階からの開始カウント 1・1.2 秒で自動で次へ）。遊んでの確認はまだ。残り: ⑥ 初回はチュートリアルのあとそのまま 1 階へ |
 | B-15 | 全画面広告の頻度 (Swift 97b9aa4) | 未移植 | Unity は「もう一回」のたびに出す（準備できていれば）。Swift は最初の 3 プレイは出さず、そのあと 3 回に 1 回・90 秒以上空ける（`interstitialFreeGames` / `interstitialEveryNGames` / `interstitialMinIntervalSeconds`）。出す時機も違う（Swift はリザルトが出て 0.5 秒後） |
 | B-16 | 手ざわり (Swift 998fd33) | 未移植 | ① 動けないマスを押すと、マスが横に揺れて、動けるマスが光る（`invalidTapShake*`。Unity は無反応）② 曲の再生速度を階の BPM に合わせる（`bgmEarlyBaseBPM` など。Unity はいつも同じ速さなので、拍とずれる）③ 曲は開始カウントのあと、最初の拍と同時に頭から鳴らす（Unity はカウントの前から鳴る） |
 | B-19 | 自己ベスト直後のレビュー依頼 (Swift 998fd33) | 未移植 | Swift は 2 回目以降の自己ベスト（5 階以上）で 1 回だけレビューを頼む（`reviewPromptMinFloor`）。Unity にはレビュー依頼そのものが無い。通知の許可は B-3 とセット |
-| B-20 | 分析イベントと計測の差 | 未移植 | Swift だけにある: `eg_first_move`（floor, seconds_since_start）・`eg_game_ready_shown`・`eg_home_button_tapped`（button）・`eg_share_tapped`（floor）・`eg_interstitial_shown`（games_played）。チュートリアルの `step_number` は Swift 1〜4・Unity 1〜6。`purchase` の金額は、Unity では円の固定値（海外のストアでは実際の額とずれる）。チュートリアル 4 ページ目の文も Swift と違う |
+| B-20 | 分析イベントと計測の差 | 未移植 | Swift だけにある: `eg_game_ready_shown`・`eg_home_button_tapped`（button）・`eg_share_tapped`（floor）・`eg_interstitial_shown`（games_played）。チュートリアルの `step_number` は Swift 1〜4・Unity 1〜6。`purchase` の金額は、Unity では円の固定値（海外のストアでは実際の額とずれる）。`eg_first_move` とチュートリアル 4 ページ目（Unity は 6 ページ目）の文は 2026-12-08 に移植済み |
 
 ※ B-7（iOS: `tutorial_complete` のファサード迂回）は 2026-07-15 解消: GA4 コンバージョン発火を v1.1 オンボーディング初回完了時（OnboardingTutorialView）へ移設し、「遊び方」再視聴経路からは削除。A 表の `tutorial_complete` 行も参照。
 

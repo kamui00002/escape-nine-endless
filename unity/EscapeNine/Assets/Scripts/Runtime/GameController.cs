@@ -172,7 +172,8 @@ namespace EscapeNine.Runtime
         private double _startCountdownBpm;                           // GO! 到達時に Conductor.ChangeBPM へ渡す BPM (Swift: startBGM(bpm:))
         private Coroutine _startCountdownCoroutine;                  // 実時間 1.0s 間隔の開始カウントダウン (Swift: gameStartCountdownTimer)
         private bool _resultPersisted;                              // このランのスコア送信/自己ベスト更新が済んだか (二重送信防止)
-        private bool _glowAwarded;                                  // このランの残光付与が済んだか (通貨二重付与防止、EndGame が万一二重呼び出しされた場合の保険)
+        private bool _firstMoveLogged;                              // このランの最初の 1 手を計測したか (Swift: hasLoggedFirstMove)
+        private bool _glowAwarded;                                 // このランの残光付与が済んだか (通貨二重付与防止、EndGame が万一二重呼び出しされた場合の保険)
         private int _turnBeats = GameConfig.TurnCountdownBeats;     // 1 ターンの拍数 (デバッグで可変)
         // 開始/再開の直後に発火する「拍0」を1回だけ吸収するフラグ。Conductor.StartSong は
         // _dspSongStart = dspTime + 0.1s で拍0を約0.1秒後に発火させるため、これを吸収しないと再開直後に
@@ -337,6 +338,12 @@ namespace EscapeNine.Runtime
             TurnCountdown = _turnBeats;
             _resultPersisted = false; // 新しいランのスコア送信/自己ベスト更新をまた許可する
             _glowAwarded = false;     // 新しいランの残光付与をまた許可する
+            _firstMoveLogged = false;
+            if (_player != null && !_player.HasPlayedFirstGame)
+            {
+                _player.HasPlayedFirstGame = true; // 次にチュートリアルを閉じても、そのままゲームへは進まない
+                _player.Save();
+            }
             LastUnlockedAchievements = Array.Empty<Achievement>(); // 前ランのポップアップ対象を持ち越さない
 
             // --- 音 → 状態 → 通知 の順 (Swift: startGame と同順) ---
@@ -424,6 +431,12 @@ namespace EscapeNine.Runtime
             bool isFirstSelectionThisTurn = Session.PendingPlayerMove == null;
             TimingGrade grade = _conductor.TimingGradeNow();
             if (!Session.SelectMove(position, grade)) return MoveRequestResult.Ignored;
+
+            if (!_firstMoveLogged)
+            {
+                _firstMoveLogged = true;
+                _analytics.LogFirstMove(Session.CurrentFloor, Time.realtimeSinceStartup - _runStartRealtime);
+            }
 
             if (isFirstSelectionThisTurn)
             {

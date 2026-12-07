@@ -41,6 +41,7 @@ namespace EscapeNine.Runtime.Analytics
         private const string EventTutorialStepCompleted = "eg_tutorial_step_completed";
         private const string EventTutorialComplete = "eg_tutorial_complete";
         private const string EventPurchase = "purchase";
+        private const string EventFirstMove = "eg_first_move";
 
         // MARK: - Parameter Keys (Swift: AnalyticsParam と厳密一致、スネークケース)
         private const string ParamFloor = "floor";
@@ -57,8 +58,12 @@ namespace EscapeNine.Runtime.Analytics
         private const string ParamProductId = "product_id";
         private const string ParamValue = "value";
         private const string ParamCurrency = "currency";
+        private const string ParamSecondsSinceStart = "seconds_since_start";
 
         private string _distinctId;
+
+        /// <summary>イベントを送ろうとした (名前・パラメータ)。Edit モードでも発火するので、テストで送る回数と中身を確かめられる。</summary>
+        public event Action<string, IReadOnlyDictionary<string, object>> OnLog;
 
         // MARK: - Lifecycle
 
@@ -165,10 +170,21 @@ namespace EscapeNine.Runtime.Analytics
             });
         }
 
+        /// <summary>`eg_first_move` を送信する。1 ランで最初に受け付けた手で 1 回だけ呼び出す。</summary>
+        public void LogFirstMove(int floor, double secondsSinceStart)
+        {
+            Log(EventFirstMove, new Dictionary<string, object>
+            {
+                { ParamFloor, floor },
+                { ParamSecondsSinceStart, secondsSinceStart }
+            });
+        }
+
         // MARK: - Core (PostHog REST 送信)
 
         private void Log(string eventName, Dictionary<string, object> properties = null)
         {
+            OnLog?.Invoke(eventName, properties);
             // Edit モード (EditMode テスト) では送らない。コルーチンは最初の yield まで進むので、
             // 止めないとテストを流すたびに本番の PostHog へ偽のイベントが飛ぶ。
             if (!Application.isPlaying) return;

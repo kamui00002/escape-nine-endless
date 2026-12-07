@@ -31,6 +31,7 @@ namespace EscapeNine.Runtime
         private const string IsSfxEnabledKey = "isSFXEnabled";
         private const string HasSeenTutorialKey = "hasSeenTutorial";
         private const string HasSeenTutorialV11Key = "hasSeenTutorialV1_1";
+        private const string HasPlayedFirstGameKey = "hasPlayedFirstGame"; // Swift: HomeView / GameView の @AppStorage (97b9aa4)
         // Phase 5c: レリック解放時の一度きりの説明オーバーレイ (RELIC_COHERENCE_AUDIT.md §4)。
         // Swift正本には対応なし (Unity固有拡張)。
         private const string HasSeenRelicIntroKey = "hasSeenRelicIntro";
@@ -85,6 +86,9 @@ namespace EscapeNine.Runtime
 
         public bool HasSeenTutorial { get; set; }
         public bool HasSeenTutorialV11 { get; set; }
+
+        /// <summary>1 回でもゲームを始めたか。GameController.StartNewRun が立てる。Swift: hasPlayedFirstGame</summary>
+        public bool HasPlayedFirstGame { get; set; }
 
         /// <summary>
         /// レリック解放時 (階層10クリア後の初回ドラフト直前) の一度きりの説明オーバーレイを
@@ -183,6 +187,7 @@ namespace EscapeNine.Runtime
             IsSfxEnabled = GetBool(IsSfxEnabledKey, true);
             HasSeenTutorial = GetBool(HasSeenTutorialKey, false);
             HasSeenTutorialV11 = GetBool(HasSeenTutorialV11Key, false);
+            HasPlayedFirstGame = GetBool(HasPlayedFirstGameKey, false);
             HasSeenRelicIntro = GetBool(HasSeenRelicIntroKey, false);
             OneTapRetryEnabled = GetBool(OneTapRetryEnabledKey, true);
             HapticsEnabled = GetBool(HapticsEnabledKey, true);
@@ -251,6 +256,7 @@ namespace EscapeNine.Runtime
             SetBool(IsSfxEnabledKey, IsSfxEnabled);
             SetBool(HasSeenTutorialKey, HasSeenTutorial);
             SetBool(HasSeenTutorialV11Key, HasSeenTutorialV11);
+            SetBool(HasPlayedFirstGameKey, HasPlayedFirstGame);
             SetBool(HasSeenRelicIntroKey, HasSeenRelicIntro);
             SetBool(OneTapRetryEnabledKey, OneTapRetryEnabled);
             SetBool(HapticsEnabledKey, HapticsEnabled);
@@ -274,6 +280,23 @@ namespace EscapeNine.Runtime
             SetBool(DebugSkipStartCountdownKey, DebugSkipStartCountdown);
 
             PlayerPrefs.Save();
+        }
+
+        // MARK: - Tutorial
+
+        /// <summary>
+        /// チュートリアルを終えた (スキップも同じ) ことを保存し、そのまま 1 階を始めるべきかを返す。
+        /// true になるのは、初回起動で自動で開いたチュートリアルで、まだ 1 回も遊んでいないときだけ
+        /// (Swift: HomeView の onChange(of: showOnboardingTutorialV1_1))。「遊び方」や設定から見直したときはホームへ戻る。
+        /// </summary>
+        public bool CompleteTutorial()
+        {
+            // ホームが自動で開くのは hasSeenTutorialV1_1 が無いときだけなので、ここで false なら初回のチュートリアル
+            bool startFirstGame = !HasSeenTutorialV11 && !HasPlayedFirstGame;
+            HasSeenTutorial = true;
+            HasSeenTutorialV11 = true;
+            Save();
+            return startFirstGame;
         }
 
         // MARK: - Character Management (Swift: PlayerViewModel と同名の操作)

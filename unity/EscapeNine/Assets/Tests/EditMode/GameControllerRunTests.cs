@@ -237,6 +237,42 @@ namespace EscapeNine.Tests.EditMode
             CollectionAssert.AreEqual(new[] { 1, 0 }, RunStartCountdown(), "2 階からは 1 だけ数える");
         }
 
+        // MARK: - 初めてのゲームの印と計測 (Swift 97b9aa4: hasPlayedFirstGame / eg_first_move)
+
+        [Test]
+        public void StartNewRun_MarksFirstGamePlayed()
+        {
+            Assert.IsFalse(new PlayerState().HasPlayedFirstGame);
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            Assert.IsTrue(new PlayerState().HasPlayedFirstGame, "始めた時点で保存する");
+        }
+
+        [Test]
+        public void FirstMove_IsLoggedOncePerRun()
+        {
+            var logged = new List<IReadOnlyDictionary<string, object>>();
+            _go.GetComponent<AnalyticsService>().OnLog += (name, props) =>
+            {
+                if (name == "eg_first_move") logged.Add(props);
+            };
+
+            StartAndAbsorbFirstBeat(4);
+            _game.RequestMove(5);
+            Assert.AreEqual(0, logged.Count, "受け付けなかったタップは数えない");
+            _game.RequestMove(2);
+            _game.RequestMove(4);
+            Beats(GameConfig.TurnCountdownBeats);
+            _game.RequestMove(_game.Session.GetAvailableMoves()[0]);
+            Assert.AreEqual(1, logged.Count, "1 ランに 1 回だけ (選び直しと次のターンでは送らない)");
+            Assert.AreEqual(4, logged[0]["floor"]);
+            Assert.GreaterOrEqual((double)logged[0]["seconds_since_start"], 0.0);
+
+            StartAndAbsorbFirstBeat(1);
+            _game.RequestMove(2);
+            Assert.AreEqual(2, logged.Count, "次のランではまた 1 回");
+            Assert.AreEqual(1, logged[1]["floor"]);
+        }
+
         // MARK: - 階層クリアから次へ (Swift 97b9aa4: 1.2 秒で自動で進む)
 
         [Test]
