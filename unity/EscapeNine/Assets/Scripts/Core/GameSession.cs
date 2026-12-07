@@ -219,6 +219,7 @@ namespace EscapeNine.Core
 
             CurrentSpecialRule = Floor.GetSpecialRule(CurrentFloor);
             UpdateDisappearedCells();
+            EnsurePlayableLayout();
         }
 
         /// <summary>次階層へ。Swift: nextFloor() のロジック部分。100階層踏破で GameWon。
@@ -258,39 +259,21 @@ namespace EscapeNine.Core
             }
 
             CurrentSpecialRule = _routeOverride.ApplyToSpecialRule(Floor.GetSpecialRule(CurrentFloor));
-            UpdateDisappearedCells();
 
-            // 配置 (消失マスを避ける)
-            var available = Enumerable.Range(1, GameConfig.GridSize).Where(p => !DisappearedCells.Contains(p)).ToList();
-            if (available.Count < 2)
-            {
-                PlayerPosition = 1;
-                EnemyPosition = 9;
-                return FloorAdvanceResult.Advanced;
-            }
-
-            int playerPos = available[_rng.NextInt(available.Count)];
-            int enemyPos;
+            // 先に配置を決め、その 2 マスを避けてマスを消す。そのうえで「動けない配置」を作り直す (Swift: nextFloor、97b9aa4)。
+            // 逆順 (前の階の位置のまま消してから新しい位置を抽選) だと、動ける先が 0 のマスに置かれて必ず時間切れになることがあった。
+            int playerPos = RandomPosition();
+            var enemyCandidates = Enumerable.Range(1, GameConfig.GridSize).Where(p => p != playerPos).ToList();
             if (Relics.MinStartDistance > 0)
             {
-                // #10 護りの起点: 距離条件を満たす候補があればそこから抽選、なければ既存のフォールバックへ。
-                var distanceCandidates = available.Where(p => p != playerPos && ChebyshevDistance(p, playerPos) >= Relics.MinStartDistance).ToList();
-                var candidates = distanceCandidates.Count > 0 ? distanceCandidates : available.Where(p => p != playerPos).ToList();
-                enemyPos = candidates.Count > 0
-                    ? candidates[_rng.NextInt(candidates.Count)]
-                    : (playerPos == 1 ? 9 : 1);
+                // #10 護りの起点: 距離条件を満たす候補があればそこから抽選する (自分が中央だと満たすマスが無いので全体から)。
+                var distant = enemyCandidates.Where(p => ChebyshevDistance(p, playerPos) >= Relics.MinStartDistance).ToList();
+                if (distant.Count > 0) enemyCandidates = distant;
             }
-            else
-            {
-                var enemyCandidates = available.Where(p => p != playerPos).ToList();
-                enemyPos = enemyCandidates.Count > 0
-                    ? enemyCandidates[_rng.NextInt(enemyCandidates.Count)]
-                    : (playerPos == 1 ? 9 : 1);
-            }
-
             PlayerPosition = playerPos;
-            EnemyPosition = enemyPos;
-            PendingPlayerMove = null;
+            EnemyPosition = enemyCandidates[_rng.NextInt(enemyCandidates.Count)];
+            UpdateDisappearedCells();
+            EnsurePlayableLayout();
 
             return FloorAdvanceResult.Advanced;
         }
@@ -718,13 +701,6 @@ namespace EscapeNine.Core
                     if (i != PlayerPosition && i != EnemyPosition) available.Add(i);
                 }
 
-                // 公平化ガード (A, 2026-07-09 オーナー): プレイヤーの直交隣接 (=待機以外の逃げ場) を最低1つ
-                // 非消失で残し、「動く場所が全て消えて詰む」理不尽を防ぐ。鬼が乗る隣接は逃げ場にならないので
-                // 除外し、鬼から最も遠い非鬼隣接を1つ予約 (available から除去) する。rng は消費しない (決定論)
-                // ため下流の乱数列 (AI 等) はずれない。存在しなければ (3x3 では常に存在) 何もしない。
-                int reservedEscape = SelectReservedEscapeCell();
-                if (reservedEscape != -1) available.Remove(reservedEscape);
-
                 var disappeared = new HashSet<int>();
                 int toDisappear = Math.Min(count, available.Count);
                 for (int i = 0; i < toDisappear; i++)
@@ -742,29 +718,29 @@ namespace EscapeNine.Core
             }
         }
 
-        /// <summary>公平化ガード (A): プレイヤーの直交隣接のうち鬼が乗っていないマスから1つを選ぶ
-        /// (消失させず残す逃げ場)。鬼から最も遠いマスを優先 (同距離は上/下/左/右の順で先勝ち)。
-        /// 該当が無ければ -1 (3x3 では最低2つの直交隣接があり鬼は1マスのみなので実際には必ず存在)。
-        /// rng を使わない決定論のため、下流の乱数列 (AI 等) に影響しない。Swift 正本と 1:1。</summary>
-        private int SelectReservedEscapeCell()
+        /// <summary>マス消失で、プレイヤーの動ける先が MinLegalMovesAtSpawn 未満なら消すマスを選び直す。
+        /// それでも足りなければ、プレイヤーの隣の消失マスを戻す。Swift: ensurePlayableLayout() (97b9aa4)。
+        /// 動ける先は上下左右で消えていないマスで、鬼が居るマスも数える。2 つ以上あれば、鬼の居ない逃げ場が必ず 1 つは残る
+        /// (前の「逃げ場を 1 つ予約する」守りはこれに含まれるので外した)。</summary>
+        private void EnsurePlayableLayout()
         {
-            int pr = GameConfig.RowFromPosition(PlayerPosition);
-            int pc = GameConfig.ColumnFromPosition(PlayerPosition);
-            int best = -1;
-            int bestDist = -1;
-            int[,] dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }; // 上/下/左/右
-            for (int k = 0; k < 4; k++)
+            if (DisappearedCells.Count == 0) return;
+
+            int attempts = 0;
+            while (LegalMoveCountAtSpawn() < GameConfig.MinLegalMovesAtSpawn && attempts < GameConfig.PlayableLayoutMaxRerolls)
             {
-                int nr = pr + dirs[k, 0];
-                int nc = pc + dirs[k, 1];
-                if (nr < 0 || nr > 2 || nc < 0 || nc > 2) continue;
-                int pos = nr * 3 + nc + 1;
-                if (pos == EnemyPosition) continue; // 鬼が乗るマスは逃げ場にならない
-                int dist = ChebyshevDistance(pos, EnemyPosition);
-                if (dist > bestDist) { bestDist = dist; best = pos; }
+                UpdateDisappearedCells();
+                attempts++;
             }
-            return best;
+            if (LegalMoveCountAtSpawn() < GameConfig.MinLegalMovesAtSpawn)
+            {
+                foreach (int neighbor in GameEngine.GetAvailableMoves(PlayerPosition)) DisappearedCells.Remove(neighbor);
+            }
         }
+
+        /// <summary>上下左右で消えていないマスの数 (スキルの移動は数えない)。Swift: ensurePlayableLayout 内の legalMoveCount()</summary>
+        private int LegalMoveCountAtSpawn() =>
+            GameEngine.GetAvailableMoves(PlayerPosition).Count(p => !DisappearedCells.Contains(p));
 
         /// <summary>階層に応じた消失マス数 (段階的)。Swift: getNumberOfDisappearingCells(for:)
         /// #7 地固めの護符: Relics.DisappearCellReduction を減算する (0未満は0にクランプ)。</summary>

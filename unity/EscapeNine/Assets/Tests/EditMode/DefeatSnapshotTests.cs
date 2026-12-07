@@ -125,12 +125,13 @@ namespace EscapeNine.Tests.EditMode
         [Test]
         public void DisappearedCell_NoSnapshot()
         {
-            // 41 階: 消失マスの抽選 (session 側 FakeRandom は常に 0) で 2 が消える
+            // 41 階: 消失マスの抽選 (session 側 FakeRandom は常に 0) で 1 が消える。
+            // 自分は 2 (隣は 5・1・3) に置く。角だと動ける先が 1 つになり、配置が作り直される
             var s = NewSession(CharacterType.Hero, AILevel.Easy);
-            s.StartGame(41, 1, 3);
-            CollectionAssert.AreEquivalent(new[] { 2 }, s.DisappearedCells, "前提: 2 が消えている");
+            s.StartGame(41, 2, 9);
+            CollectionAssert.AreEquivalent(new[] { 1 }, s.DisappearedCells, "前提: 1 が消えている");
 
-            s.PendingPlayerMove = 2;
+            s.PendingPlayerMove = 1;
             Assert.AreEqual(TurnResult.Defeated, s.ResolveTurn());
             Assert.IsNull(s.LastDefeatSnapshot);
         }

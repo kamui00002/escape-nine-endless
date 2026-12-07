@@ -73,12 +73,12 @@ namespace EscapeNine.Tests.EditMode
         {
             // floor41: DisappearCellStages により素の消失マス数は1
             var baseline = NewSession();
-            baseline.StartGame(41, 1, 9);
+            baseline.StartGame(41, 5, 9); // 中央に置く (角だと隣が消えたときに配置が作り直される)
             Assert.AreEqual(1, baseline.DisappearedCells.Count, "レリック無しでは floor41 は消失マス1個");
 
             var withRelic = NewSession();
             withRelic.Relics.DisappearCellReduction = 1;
-            withRelic.StartGame(41, 1, 9);
+            withRelic.StartGame(41, 5, 9);
             Assert.AreEqual(0, withRelic.DisappearedCells.Count, "#7 地固めの護符で消失マス数が0になる");
         }
 
@@ -157,21 +157,21 @@ namespace EscapeNine.Tests.EditMode
         [Test]
         public void DisappearForgivenessPerFloor_ForgivesOncePerFloor_ThenDefeat()
         {
-            // floor41 + player=1,enemy=9: 公平化ガードAがプレイヤーPos1の逃げ場としてPos4を予約(消失対象外)。
-            // → available=[2,3,5,6,7,8], ints=[0] → index0=2 が消失マスになる (セル2は依然消失する)
+            // floor41 + player=2,enemy=9: available=[1,3,4,5,6,7,8], ints=[0] → index0=1 が消失マスになる
+            // (2 の隣は 5・1・3 なので、1 が消えても動ける先は 2 つ残り、配置は作り直されない)
             var aiRng = new FakeRandom();
             var sessionRng = new FakeRandom(ints: new[] { 0 });
             var s = NewSession(CharacterType.Hero, AILevel.Hard, aiRng, sessionRng);
             s.Relics.DisappearForgivenessPerFloor = 1;
-            s.StartGame(41, 1, 9);
+            s.StartGame(41, 2, 9);
 
-            Assert.IsTrue(s.DisappearedCells.Contains(2), "テスト前提: セル2が消失マスであること");
+            Assert.IsTrue(s.DisappearedCells.Contains(1), "テスト前提: セル1が消失マスであること");
 
-            s.PendingPlayerMove = 2; // 消失マスへ進入
+            s.PendingPlayerMove = 1; // 消失マスへ進入
             Assert.AreEqual(TurnResult.Continued, s.ResolveTurn(), "#11 影の抜け道でこの階層1回目は無効化される");
-            Assert.AreEqual(2, s.PlayerPosition);
+            Assert.AreEqual(1, s.PlayerPosition);
 
-            s.PendingPlayerMove = 2; // 同マスに留まる (待機は有効な移動)
+            s.PendingPlayerMove = 1; // 同マスに留まる (待機は有効な移動)
             Assert.AreEqual(TurnResult.Defeated, s.ResolveTurn(), "1階層で使い切った後は通常どおり敗北する");
             Assert.AreEqual(DefeatReason.CaughtByEnemy, s.LastDefeatReason);
         }
@@ -179,7 +179,7 @@ namespace EscapeNine.Tests.EditMode
         [Test]
         public void Disappear_FairnessGuard_AlwaysLeavesPlayerAnEscape()
         {
-            // 公平化ガード(A): 消失最大の高階(floor80=霧+消失)でも、プレイヤーの直交隣接に
+            // 配置の守り (EnsurePlayableLayout): 消失の多い高階(floor80=霧+消失)でも、プレイヤーの直交隣接に
             // 「鬼が乗っておらず消失もしていない」マスが最低1つ残る (=待機以外の逃げ場が必ずある)。
             // 複数の player/enemy 配置で検証 (FakeRandom 既定は NextInt→0 で決定論)。
             int[][] placements =
@@ -194,7 +194,7 @@ namespace EscapeNine.Tests.EditMode
                 bool hasEscape = GameEngine.GetAvailableMoves(s.PlayerPosition)
                     .Exists(p => p != s.EnemyPosition && !s.DisappearedCells.Contains(p));
                 Assert.IsTrue(hasEscape,
-                    $"player={s.PlayerPosition} enemy={s.EnemyPosition} disappeared=[{string.Join(",", s.DisappearedCells)}]: 逃げ場ゼロ(公平化ガードA違反)");
+                    $"player={s.PlayerPosition} enemy={s.EnemyPosition} disappeared=[{string.Join(",", s.DisappearedCells)}]: 逃げ場ゼロ");
             }
         }
 

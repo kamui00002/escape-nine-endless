@@ -107,6 +107,11 @@ namespace EscapeNine.Core
             (86, 4), (71, 3), (56, 2), (41, 1)
         };
 
+        /// <summary>マス消失の配置で、プレイヤーに最低限残す移動先の数。Swift: Constants.minLegalMovesAtSpawn (97b9aa4)</summary>
+        public const int MinLegalMovesAtSpawn = 2;
+        /// <summary>動ける先が足りないとき、消すマスを選び直す回数の上限。Swift: ensurePlayableLayout の attempts &lt; 30</summary>
+        public const int PlayableLayoutMaxRerolls = 30;
+
         // Character Unlock
         public const int ThiefUnlockFloor = 10;
 

@@ -115,19 +115,22 @@ namespace EscapeNine.Tests.EditMode
         [Test]
         public void DisappearFloor_PlanAndMoveAvoidDisappearedCell()
         {
-            // 41 階 + 選択 Easy → 実効 Normal。player=1, enemy=3。
-            // 消失マスの抽選 (session 側 FakeRandom は常に 0) で 2 が消える (逃げ場として 4 は残す)。
-            // 2 が消えていなければ鬼は 2 へ寄るが、消えているので 6 へ。
-            var s = NewSession(CharacterType.Hero, AILevel.Easy, new FakeRandom());
-            s.StartGame(41, 1, 3);
-            CollectionAssert.AreEquivalent(new[] { 2 }, s.DisappearedCells, "前提: 2 が消えている");
+            // 41 階 + 選択 Easy → 実効 Normal。player=4 (隣は 1・7・5), enemy=2。
+            // 消失マスの候補は 1,3,5,6,7,8,9 で、session 側の乱数が 2 なので 5 が消える (動ける先は 1 と 7 の 2 つ)。
+            // 5 が消えていなければ鬼は 5 へ寄るが、消えているので 1 へ。
+            var s = new GameSession(Character.GetCharacter(CharacterType.Hero), AILevel.Easy,
+                new AIEngine(new FakeRandom()), new FakeRandom(ints: new[] { 2 }));
+            s.StartGame(41, 4, 2);
+            CollectionAssert.AreEquivalent(new[] { 5 }, s.DisappearedCells, "前提: 5 が消えている");
+            Assert.AreEqual(5, new AIEngine(new FakeRandom()).CalculateNextMove(2, 4, AILevel.Normal, new HashSet<int>()),
+                "前提: 消えていなければ 5 へ寄る");
 
-            Assert.AreEqual(6, s.PlannedEnemyMove);
-            Assert.AreEqual(GazeDirection.Down, s.EnemyGaze);
+            Assert.AreEqual(1, s.PlannedEnemyMove);
+            Assert.AreEqual(GazeDirection.Left, s.EnemyGaze);
 
-            s.PendingPlayerMove = 4;
+            s.PendingPlayerMove = 7;
             Assert.AreEqual(TurnResult.Continued, s.ResolveTurn());
-            Assert.AreEqual(6, s.EnemyPosition);
+            Assert.AreEqual(1, s.EnemyPosition);
         }
 
         // MARK: - 予告どおりに動く (Swift: refreshEnemyPlan / onTurnDeadline)
