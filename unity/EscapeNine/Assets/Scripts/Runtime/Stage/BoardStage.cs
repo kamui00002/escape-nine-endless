@@ -131,6 +131,7 @@ namespace EscapeNine.Runtime.Stage
 
             stage._player = PawnView.Create(go.transform, "PlayerPawn");
             stage._enemy = PawnView.Create(go.transform, "EnemyPawn");
+            stage._player.Collider.enabled = false; // 自分の絵はタップを止めない (ResolveTap)
             stage._gazeMarker = CreateGazeMarker(stage._enemy.transform);
 
             // Wave 4: W2 の暫定 Directional Light (旧 CreatePlaceholderLight) は StageLights へ移管。
@@ -186,6 +187,7 @@ namespace EscapeNine.Runtime.Stage
             // 鬼: 霧で見えない位置なら非表示 (Swift/GridBoardWidget: isEnemy && isVisible)。
             bool enemyVisible = session.IsCellVisible(session.EnemyPosition);
             _enemy.Render(enemySprite, enemyVisible);
+            _enemy.Collider.enabled = enemyVisible && session.CanBindEnemy; // 拘束できないときは、絵ごしに奥のマスを押せる (ResolveTap)
             _enemy.SetBossPresence(session.IsBossFloor); // ボス階は鬼を拡大表示 (演出でのボス化。専用スプライトは後日)
             SetPawnTarget(ref _enemyFrom, ref _enemyTo, ref _enemyT, _enemy, WorldCenterOf(session.EnemyPosition));
 
@@ -319,13 +321,19 @@ namespace EscapeNine.Runtime.Stage
 
         // ---- タップ振り分け (StageInput から呼ばれる。GridBoardWidget.HandleCellTap と同一ロジック) ----
 
-        /// <summary>コマの絵に当たったタップを、そのコマがいるマスのタップに読み替える。コマでなければ null。
-        /// 自分のコマも数える (自分のマスは動けないマスなので、押したら揺れる)。</summary>
-        public int? PositionOfPawn(Collider collider)
+        private const float MaxRayDistance = 100f;
+
+        /// <summary>
+        /// 指の視線が、どのマスを押したことになるか (盤の外なら null)。コマの絵は素通りして、そこに見えているマスになる。
+        /// カメラが低く、コマの絵は奥のマスの大部分を隠すので (中央にいると上のマスの 84%)、絵で止めると奥へ動けない。
+        /// 拘束できるときの鬼だけは、絵を押しても鬼のマスになる (当たり判定の入り切りは Render)。
+        /// </summary>
+        public int? ResolveTap(Ray ray)
         {
-            if (_enemy != null && collider == _enemy.Collider) return _enemyPosition;
-            if (_player != null && collider == _player.Collider) return _playerPosition;
-            return null;
+            if (!Physics.Raycast(ray, out RaycastHit hit, MaxRayDistance)) return null;
+            var tile = hit.collider.GetComponent<TileHitTarget>();
+            if (tile != null) return tile.Position;
+            return hit.collider == _enemy.Collider ? _enemyPosition : (int?)null;
         }
 
         public void HandleCellTap(int position)

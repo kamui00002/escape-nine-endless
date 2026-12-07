@@ -1,7 +1,7 @@
 // StageInput.cs
 // Wave 2: BoardStage (3D 盤面) のタップ入力。旧 uGUI 盤面 GridBoardWidget.cs
 // (W5 で削除済み) の Button ベースのタップ受けをワールド空間向けに置き換える —
-// Camera.ScreenPointToRay + Physics.Raycast でタイルの BoxCollider (TileHitTarget) を拾い、
+// 指の位置から視線を作り、BoardStage.ResolveTap でどのマスかを決めて、
 // BoardStage.HandleCellTap(position) を呼ぶ (旧 GridBoardWidget.HandleCellTap と
 // 同一の鬼マス優先判定に委譲する)。
 //
@@ -19,8 +19,6 @@ namespace EscapeNine.Runtime.Stage
 {
     public sealed class StageInput : MonoBehaviour
     {
-        private const float MaxRayDistance = 100f;
-
         private Camera _camera;
         private BoardStage _stage;
         private RectTransform _anchor;
@@ -66,17 +64,8 @@ namespace EscapeNine.Runtime.Stage
             if (uv.x < 0f || uv.x > 1f || uv.y < 0f || uv.y > 1f) return; // 盤面領域の外のタップは無視
 
             Ray ray = _camera.ViewportPointToRay(uv);
-            if (!Physics.Raycast(ray, out RaycastHit hit, MaxRayDistance)) return;
-
-            var tile = hit.collider.GetComponent<TileHitTarget>();
-            if (tile != null)
-            {
-                _stage.HandleCellTap(tile.Position);
-                return;
-            }
-
-            int? pawnPosition = _stage.PositionOfPawn(hit.collider);
-            if (pawnPosition.HasValue) _stage.HandleCellTap(pawnPosition.Value);
+            int? position = _stage.ResolveTap(ray);
+            if (position.HasValue) _stage.HandleCellTap(position.Value);
         }
     }
 }

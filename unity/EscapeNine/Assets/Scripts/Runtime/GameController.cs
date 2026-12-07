@@ -476,14 +476,8 @@ namespace EscapeNine.Runtime
         {
             if (Session == null || Session.Status != GameStatus.Playing) return;
 
-            // 拘束できる経路は2つ: ①エルフの拘束スキル (RemainingSkillUses 消費) か
-            // ②レリック #17 心話の絆 (Relics.PseudoBindCharges 消費、非エルフでも発動)。
-            // GameSession.BindEnemy() は両方を正しく捌く (Bind スキル優先→無ければ PseudoBind) ため、
-            // ここでは「どちらか一方でも撃てる」ときだけ通す (旧実装は非エルフを無条件で弾き、
-            // 心話の絆が Runtime から一切発動できなかった)。
-            bool canNativeBind = Session.Skill.Type == SkillType.Bind && Session.RemainingSkillUses > 0;
-            bool canRelicBind = Session.Relics.PseudoBindCharges > 0;
-            if (!canNativeBind && !canRelicBind)
+            // 拘束できるのは、エルフの拘束スキルか、レリック #17 心話の絆 (非エルフでも発動) のチャージがあるとき
+            if (!Session.CanBindEnemy)
             {
                 // 拘束もできず動けもしない鬼のマス。隣の鬼は「動けるマス」なので知らせない (Swift: GridCellView の canMoveHere)
                 if (_phase == Phase.Playing && !Session.GetAvailableMoves().Contains(Session.EnemyPosition))

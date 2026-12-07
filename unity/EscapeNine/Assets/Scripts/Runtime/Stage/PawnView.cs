@@ -48,7 +48,7 @@ namespace EscapeNine.Runtime.Stage
             pawn._renderer = go.AddComponent<SpriteRenderer>();
             pawn._renderer.enabled = false;
 
-            // 鬼タップ判定用 (StageInput が参照する。プレイヤー側は未使用だが害はない)。
+            // 鬼タップ判定用 (BoardStage.ResolveTap が参照し、拘束できるときだけ有効にする)。
             var collider = go.AddComponent<BoxCollider>();
             collider.size = new Vector3(0.6f, 0.6f, 0.2f);
             collider.isTrigger = true;

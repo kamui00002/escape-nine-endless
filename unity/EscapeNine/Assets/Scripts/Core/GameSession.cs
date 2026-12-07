@@ -687,25 +687,24 @@ namespace EscapeNine.Core
             }
         }
 
+        /// <summary>今 BindEnemy を呼んだら拘束できるか (エルフは残り回数、ほかのキャラは #17 心話の絆のチャージ)。</summary>
+        public bool CanBindEnemy => Skill.Type == SkillType.Bind ? RemainingSkillUses > 0 : Relics.PseudoBindCharges > 0;
+
         /// <summary>敵を拘束。Swift: bindEnemy()
         /// #17 心話の絆: 拘束スキルを持たないキャラでも、レリックの専用チャージ分だけ疑似的に拘束できる
         /// (キャラのスキル残数(SkillUsageCount)は消費しない、専用チャージのみ減らす)。</summary>
         public void BindEnemy()
         {
-            if (Status != GameStatus.Playing) return;
+            if (Status != GameStatus.Playing || !CanBindEnemy) return;
 
+            EnemyStoppedTurns = GameConfig.BindDurationTurns;
             if (Skill.Type == SkillType.Bind)
             {
-                if (RemainingSkillUses <= 0) return;
-                EnemyStoppedTurns = GameConfig.BindDurationTurns;
                 SkillUsageCount++;
                 SkillUsedThisRun = true;
-                return;
             }
-
-            if (Relics.PseudoBindCharges > 0)
+            else
             {
-                EnemyStoppedTurns = GameConfig.BindDurationTurns;
                 Relics.PseudoBindCharges--;
             }
         }
