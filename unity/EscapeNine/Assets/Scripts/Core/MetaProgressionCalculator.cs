@@ -16,8 +16,7 @@ namespace EscapeNine.Core
         /// 式 (§3.1、[要検証・仮の式。ラン頻度と欲しいアンロック速度から逆算してチューニングする]):
         ///   残光 = 到達階層 + floor(到達階層/5)*2 + (勝利なら+100) + (デイリーチャレンジ達成なら+20)
         /// </summary>
-        /// <param name="reachedFloor">到達階層 (GameSession.CurrentFloor。勝利時は101のままでよい —
-        /// PersistRunResult のスコア送信と同じ Swift パリティ踏襲の値をそのまま使う)。</param>
+        /// <param name="reachedFloor">到達階層 (GameSession.CurrentFloor。勝利時は 100)。</param>
         /// <param name="won">このランが勝利 (100階層踏破) で終了したか。</param>
         /// <param name="dailyChallengeCompleted">デイリーチャレンジ挑戦中に勝利で終えたか。</param>
         public static int CalculateGlow(int reachedFloor, bool won, bool dailyChallengeCompleted)

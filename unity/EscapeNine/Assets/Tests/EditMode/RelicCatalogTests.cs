@@ -215,9 +215,9 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(5 + 2, MetaProgressionCalculator.CalculateGlow(5, false, false));  // 5 + 1*2
             Assert.AreEqual(9 + 2, MetaProgressionCalculator.CalculateGlow(9, false, false));  // 9 + 1*2
             Assert.AreEqual(50 + 20, MetaProgressionCalculator.CalculateGlow(50, false, false)); // 50 + 10*2
-            // 勝利ラン: CurrentFloor=101 のまま渡す (PersistRunResult とのパリティ)
-            Assert.AreEqual(101 + 40 + 100, MetaProgressionCalculator.CalculateGlow(101, true, false));
-            Assert.AreEqual(101 + 40 + 100 + 20, MetaProgressionCalculator.CalculateGlow(101, true, true));
+            // 勝利ラン: CurrentFloor は 100 のまま
+            Assert.AreEqual(100 + 40 + 100, MetaProgressionCalculator.CalculateGlow(100, true, false));
+            Assert.AreEqual(100 + 40 + 100 + 20, MetaProgressionCalculator.CalculateGlow(100, true, true));
         }
 
         [Test]

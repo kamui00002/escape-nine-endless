@@ -27,7 +27,7 @@ namespace EscapeNine.Runtime.UI
     /// </summary>
     public sealed class ResultPayload
     {
-        /// <summary>到達階層。勝利時は Swift の quirk を踏襲して 101 が入る。</summary>
+        /// <summary>到達階層 (勝利時は 100)。</summary>
         public int Floor;
 
         /// <summary>true = 100 階層踏破 (Swift: result == .win)。</summary>

@@ -103,6 +103,38 @@ namespace EscapeNine.Tests.EditMode
             Assert.IsFalse(new DailyChallengeStore().TodaysChallenge.IsCompleted);
         }
 
+        [Test]
+        public void NormalRun_Win_SavesFloor100()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 99);
+            WinAtLastFloor();
+
+            Assert.AreEqual(100, _game.Session.CurrentFloor);
+            Assert.AreEqual(100, PlayerPrefs.GetInt("highestFloor"), "自己ベストが 101 で保存されない");
+            Assert.AreEqual(100, new RankingStore().GetTopScore(), "手元のランキングが 101 で保存されない");
+        }
+
+        // MARK: - タイミング判定 (Swift 97b9aa4: 選び直しでは判定しない)
+
+        [Test]
+        public void Reselect_KeepsFirstTimingGrade()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            _game.Session.PlayerPosition = 5;
+            _game.Session.EnemyPosition = 1;
+
+            Assert.AreEqual(MoveRequestResult.Selected, _game.RequestMove(6));
+            var first = _game.LastTimingGrade;
+            Assert.IsNotNull(first);
+
+            Assert.AreEqual(MoveRequestResult.Reselected, _game.RequestMove(8), "選び直しでは JUST の音も表示も出さない");
+            Assert.AreEqual(8, _game.Session.PendingPlayerMove);
+            Assert.AreEqual(first, _game.LastTimingGrade);
+
+            Assert.AreEqual(MoveRequestResult.Ignored, _game.RequestMove(9), "動けないマス");
+            Assert.AreEqual(8, _game.Session.PendingPlayerMove);
+        }
+
         // MARK: - デイリー (Swift 97b9aa4: 通常の記録に入れない・勝敗を問わず 1 回で完了)
 
         [Test]

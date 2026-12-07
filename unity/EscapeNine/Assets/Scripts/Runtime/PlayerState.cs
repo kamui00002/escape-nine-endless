@@ -156,7 +156,8 @@ namespace EscapeNine.Runtime
 
         private void Load()
         {
-            HighestFloor = PlayerPrefs.GetInt(HighestFloorKey, 0);
+            // 1.2.6 までは 100 階クリアが 101 で保存されたので、100 に丸める
+            HighestFloor = Mathf.Min(PlayerPrefs.GetInt(HighestFloorKey, 0), GameConfig.MaxFloors);
 
             // unlockedCharacters: 未知の rawValue は読み飛ばす (Swift の compactMap 相当)
             string unlockedRaw = PlayerPrefs.GetString(UnlockedCharactersKey, "");

@@ -24,6 +24,14 @@ using EscapeNine.Runtime.Analytics;
 
 namespace EscapeNine.Runtime
 {
+    /// <summary>GameController.RequestMove の結果。画面はこれを見て判定の表示を決める。</summary>
+    public enum MoveRequestResult
+    {
+        Ignored,   // 受け付けなかった (プレイ中でない・動けないマス)
+        Selected,  // そのターンの最初の選択 (タイミングを判定し、コンボを数えた)
+        Reselected // 同じターンの選び直し (行き先だけ変えた)
+    }
+
     public sealed class GameController : MonoBehaviour
     {
         // MARK: - 内部フェーズ
@@ -399,20 +407,25 @@ namespace EscapeNine.Runtime
         /// <summary>
         /// 移動先を予約する (実行は次の締切拍で同時移動)。Swift: selectMove(to:)
         /// タイミング判定は Conductor の拍位相から取り、コンボ更新は GameSession が行う。
+        /// 判定と JUST の音は、そのターンの最初の選択だけ (Swift 97b9aa4 の isFirstSelectionThisTurn)。
         /// </summary>
-        public void RequestMove(int position)
+        public MoveRequestResult RequestMove(int position)
         {
-            if (_phase != Phase.Playing) return;
-            if (IsGameStartCountdownActive) return;               // Swift: selectMove の guard (GameViewModel.swift:577)。GO! 後 0.5 秒は入力を無視
-            if (Session == null || Session.Status != GameStatus.Playing) return;
+            if (_phase != Phase.Playing) return MoveRequestResult.Ignored;
+            if (IsGameStartCountdownActive) return MoveRequestResult.Ignored; // Swift: selectMove の guard (GameViewModel.swift:577)。GO! 後 0.5 秒は入力を無視
+            if (Session == null || Session.Status != GameStatus.Playing) return MoveRequestResult.Ignored;
 
+            bool isFirstSelectionThisTurn = Session.PendingPlayerMove == null;
             TimingGrade grade = _conductor.TimingGradeNow();
-            if (Session.SelectMove(position, grade))
+            if (!Session.SelectMove(position, grade)) return MoveRequestResult.Ignored;
+
+            if (isFirstSelectionThisTurn)
             {
                 LastTimingGrade = grade; // 表示の 0.8 秒後リセットは UI 側の責務
                 if (grade == TimingGrade.Just) _audio.PlaySfx("sfx_just");
-                OnStateChanged?.Invoke();
             }
+            OnStateChanged?.Invoke();
+            return isFirstSelectionThisTurn ? MoveRequestResult.Selected : MoveRequestResult.Reselected;
         }
 
         /// <summary>スキル発動。Swift: activateSkill() (音 → Session の順を保持)</summary>
@@ -651,7 +664,6 @@ namespace EscapeNine.Runtime
             _pendingRouteChoice = RouteChoice.Safe; // 消費したら次回に持ち越さない (Core も同様に自動クリア)
             if (advance == FloorAdvanceResult.GameWon)
             {
-                // Swift 同様、currentFloor=101 のまま endGame(.win) (スコアも 101 で送信される仕様を踏襲)
                 EndGame(won: true);
                 return;
             }
@@ -1138,7 +1150,6 @@ namespace EscapeNine.Runtime
             // Phase 5b: 残光 (メタ進行通貨) 付与 (docs/unity-phase5-roguelike-design.md §3.1、[要検証・仮の式])。
             // Swift正本には対応なし (Unity固有拡張)。消費導線 (MetaShopScreen、§3.2) は Phase 5c で追加済み
             // (PlayerState.TryUnlockRelic / SetStarterPerk)。
-            // Session.CurrentFloor は勝利時 101 のまま (PersistRunResult と同じ Swift パリティ踏襲の値)。
             // スコア送信 (PersistRunResult) と同じく 1 ラン 1 回のみ。通貨のため二重付与を明示ガード。
             if (!_glowAwarded)
             {

@@ -35,7 +35,7 @@ namespace EscapeNine.Runtime.UI
 
         private struct ResultData
         {
-            public int Floor;               // 到達階層 (勝利時は Swift quirk 踏襲で 101)
+            public int Floor;               // 到達階層 (勝利時は 100)
             public bool IsVictory;
             public DefeatReason? Reason;    // 敗北時のみ
             public bool IsDaily;            // デイリーのラン (自己ベスト・次の目標を出さない)

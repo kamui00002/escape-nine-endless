@@ -1,7 +1,7 @@
 // AchievementCheckerTests.cs
 // Swift 正本 (AchievementManager.checkAchievements、sharp-sagan 97b9aa4) と同じ解除条件を担保。
 // floor は「終了時に挑戦していた階」。負けた階はまだクリアしていないので、N 階を「クリアした」は
-// floor > N (負け) / floor >= N (勝ち)。勝利時の floor は Unity では 101 (GameSession.NextFloor が 1 つ進めてから勝ちにする)。
+// floor > N (負け) / floor >= N (勝ち)。勝利時の floor は 100 (最終階をクリアしても階は進めない)。
 
 using System;
 using NUnit.Framework;
@@ -34,7 +34,7 @@ namespace EscapeNine.Tests.EditMode
         [Test]
         public void FirstWin_Won_Unlocked()
         {
-            Assert.IsTrue(Win(GameConfig.MaxFloors + 1).Contains(Achievement.FirstWin));
+            Assert.IsTrue(Win(GameConfig.MaxFloors).Contains(Achievement.FirstWin));
         }
 
         // MARK: - 素手の達人 (スキルを使わずに 10 階をクリア)
@@ -55,13 +55,13 @@ namespace EscapeNine.Tests.EditMode
         public void NoSkillWin_SkillUsed_NotUnlocked()
         {
             Assert.IsFalse(Lose(50, skillUsed: true).Contains(Achievement.NoSkillWin));
-            Assert.IsFalse(Win(GameConfig.MaxFloors + 1, skillUsed: true).Contains(Achievement.NoSkillWin));
+            Assert.IsFalse(Win(GameConfig.MaxFloors, skillUsed: true).Contains(Achievement.NoSkillWin));
         }
 
         [Test]
         public void NoSkillWin_WonWithoutSkill_Unlocked()
         {
-            Assert.IsTrue(Win(GameConfig.MaxFloors + 1, skillUsed: false).Contains(Achievement.NoSkillWin));
+            Assert.IsTrue(Win(GameConfig.MaxFloors, skillUsed: false).Contains(Achievement.NoSkillWin));
         }
 
         // MARK: - スピードランナー (BPM100 以上の階に到達。負けても付く)
@@ -122,7 +122,7 @@ namespace EscapeNine.Tests.EditMode
         [Test]
         public void Won_AtUnityWinFloor_UnlocksAll()
         {
-            int floor = GameConfig.MaxFloors + 1; // Unity の勝利時の CurrentFloor
+            int floor = GameConfig.MaxFloors; // 勝利時の CurrentFloor
             var r = Win(floor, skillUsed: false, bpm: Floor.CalculateBPM(floor));
             foreach (Achievement a in Enum.GetValues(typeof(Achievement)))
             {

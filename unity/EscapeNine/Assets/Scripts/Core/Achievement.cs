@@ -64,7 +64,7 @@ namespace EscapeNine.Core
         /// 呼び出し側 (GameController.EndGame) は勝利/敗北の両方で呼び、デイリーチャレンジでは呼ばない
         /// (途中階スタートで「クリアした」が付いてしまうため。Swift も同じ)。
         /// </summary>
-        /// <param name="floor">終了時に挑戦していた階 (勝利時は Unity では 101、Swift 97b9aa4 では 100)。</param>
+        /// <param name="floor">終了時に挑戦していた階 (勝利時は 100)。</param>
         /// <param name="skillUsed">このランで 1 回でもスキルを使ったか (GameSession.SkillUsedThisRun)。</param>
         public static HashSet<Achievement> CheckAchievements(int floor, bool skillUsed, double currentBPM, bool gameWon)
         {

@@ -1134,10 +1134,8 @@ namespace EscapeNine.Runtime.UI
             var session = game.Session;
             if (session == null) return;
 
-            game.RequestMove(position);
-
-            // 受理された移動のみタイミング判定を表示 (RequestMove 内で LastTimingGrade が更新される)
-            if (session.PendingPlayerMove == position && game.LastTimingGrade.HasValue)
+            // そのターンの最初の選択だけタイミング判定を表示 (選び直しでは出さない)
+            if (game.RequestMove(position) == MoveRequestResult.Selected && game.LastTimingGrade.HasValue)
             {
                 ShowTimingGrade(game.LastTimingGrade.Value);
             }
@@ -1933,7 +1931,7 @@ namespace EscapeNine.Runtime.UI
         {
             return new ResultPayload
             {
-                Floor = session.CurrentFloor, // 勝利時は Swift quirk 踏襲で 101
+                Floor = session.CurrentFloor,
                 Won = session.Status == GameStatus.Win,
                 DefeatReason = session.LastDefeatReason,
                 ElapsedSeconds = game.ElapsedSeconds,

@@ -222,7 +222,7 @@ namespace EscapeNine.Core
             EnsurePlayableLayout();
         }
 
-        /// <summary>次階層へ。Swift: nextFloor() のロジック部分。100階層踏破で GameWon。
+        /// <summary>次階層へ。Swift: nextFloor() のロジック部分。100階層踏破で GameWon (階は 100 のまま進めない)。
         /// Phase 5c (§4): choice=Abyss のとき、この1階層限定で実効AIレベル+1段(Hard据え置き)と
         /// 特殊ルール1段階前倒しの両方を適用する (CurrentRouteChoice / 各derivedプロパティ経由で反映)。
         /// DailyChallengeMode 中は choice に関わらず常に Safe 扱い (公平性のため、レリックドラフトと同じ扱い)。
@@ -230,6 +230,13 @@ namespace EscapeNine.Core
         /// 差し替わる。既定引数のため既存呼び出し元 session.NextFloor() は無改修で動作する。</summary>
         public FloorAdvanceResult NextFloor(RouteChoice choice = RouteChoice.Safe)
         {
+            // 最終階をクリアしたら、階を進めずに勝ち (記録が 101 階になるのを防ぐ。Swift 97b9aa4)
+            if (CurrentFloor >= GameConfig.MaxFloors)
+            {
+                Status = GameStatus.Win;
+                return FloorAdvanceResult.GameWon;
+            }
+
             CurrentFloor += 1;
             TurnCount = 0;
             _routeOverride = DailyChallengeMode ? RouteFloorOverride.Safe : RouteFloorOverride.For(choice);
@@ -251,12 +258,6 @@ namespace EscapeNine.Core
             // 注意: comboCount は Swift の nextFloor でもリセットしない (階層跨ぎで継続)
             // #11 影の抜け道 (5aカタログ外だがフックとして実装)。Relics.None なら常に0のため実質no-op。
             _disappearForgivenessRemainingThisFloor = Relics.DisappearForgivenessPerFloor;
-
-            if (CurrentFloor > GameConfig.MaxFloors)
-            {
-                Status = GameStatus.Win;
-                return FloorAdvanceResult.GameWon;
-            }
 
             CurrentSpecialRule = _routeOverride.ApplyToSpecialRule(Floor.GetSpecialRule(CurrentFloor));
 
@@ -616,7 +617,8 @@ namespace EscapeNine.Core
             return moves;
         }
 
-        /// <summary>移動先を予約 + コンボ更新。Swift: selectMove(to:) (タイミング grade は外部から渡す)。</summary>
+        /// <summary>移動先を予約 + コンボ更新。Swift: selectMove(to:) (タイミング grade は外部から渡す)。
+        /// 同じターンの選び直しでは行き先だけ変え、コンボは数えない (連打で増えるのを防ぐ。Swift 97b9aa4 の isFirstSelectionThisTurn)。</summary>
         public bool SelectMove(int position, TimingGrade grade)
         {
             if (Status != GameStatus.Playing) return false;
@@ -625,7 +627,10 @@ namespace EscapeNine.Core
             if (DisappearedCells.Contains(position)) return false;
             if (TemporaryBossZone.Contains(position)) return false; // Phase 5c ③威圧パターン (§5.3)
 
+            bool isFirstSelectionThisTurn = PendingPlayerMove == null; // ターンの解決・階の始まりで null に戻る
             PendingPlayerMove = position;
+            if (!isFirstSelectionThisTurn) return true;
+
             if (grade == TimingGrade.Just || grade == TimingGrade.Good)
             {
                 ComboCount++;

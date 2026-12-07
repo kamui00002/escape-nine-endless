@@ -28,7 +28,7 @@ namespace EscapeNine.Tests.EditMode
         public void PastLastMilestone_ReturnsNull()
         {
             Assert.IsNull(ResultGoal.NextGoalText(100, 100));
-            Assert.IsNull(ResultGoal.NextGoalText(101, 100)); // 100 階踏破 (勝利時は 101 が入る)
+            Assert.IsNull(ResultGoal.NextGoalText(100, 57)); // 100 階踏破
         }
     }
 }

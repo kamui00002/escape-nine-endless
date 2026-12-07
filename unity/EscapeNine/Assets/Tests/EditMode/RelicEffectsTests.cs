@@ -210,6 +210,7 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(3, s.ComboCount, "#6 コンボの守りでMissでもコンボが維持される");
             Assert.AreEqual(0, s.Relics.ComboMissShieldCharges);
 
+            s.PendingPlayerMove = null; // 次のターン (コンボは 1 ターンに 1 回だけ数える)
             Assert.IsTrue(s.SelectMove(4, TimingGrade.Miss));
             Assert.AreEqual(0, s.ComboCount, "チャージ枯渇後は通常どおりコンボがリセットされる");
         }

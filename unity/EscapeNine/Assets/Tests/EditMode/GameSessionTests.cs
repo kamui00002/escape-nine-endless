@@ -228,6 +228,41 @@ namespace EscapeNine.Tests.EditMode
 
             Assert.AreEqual(FloorAdvanceResult.GameWon, s.NextFloor());
             Assert.AreEqual(GameStatus.Win, s.Status);
+            Assert.AreEqual(100, s.CurrentFloor, "最終階をクリアしても 101 階にはならない (Swift 97b9aa4)");
+        }
+
+        // MARK: - コンボ (Swift: selectMove の isFirstSelectionThisTurn、97b9aa4)
+
+        [Test]
+        public void Combo_CountsOnlyFirstSelectionOfTurn()
+        {
+            var s = NewSession();
+            s.StartGame(1, 5, 1);
+
+            Assert.IsTrue(s.SelectMove(2, TimingGrade.Just));
+            Assert.IsTrue(s.SelectMove(6, TimingGrade.Just));
+            Assert.IsTrue(s.SelectMove(8, TimingGrade.Good));
+            Assert.AreEqual(1, s.ComboCount, "同じターンに何度押しても 1 回分");
+            Assert.AreEqual(8, s.PendingPlayerMove, "行き先は選び直せる");
+
+            s.SelectMove(6, TimingGrade.Miss);
+            Assert.AreEqual(1, s.ComboCount, "選び直しの Miss でコンボは切れない");
+        }
+
+        [Test]
+        public void Combo_CountsAgainOnNextTurn()
+        {
+            var s = NewSession();
+            s.StartGame(1, 1, 9);
+            s.SelectMove(2, TimingGrade.Just);
+            Assert.AreEqual(TurnResult.Continued, s.ResolveTurn());
+
+            s.SelectMove(1, TimingGrade.Good);
+            Assert.AreEqual(2, s.ComboCount);
+            Assert.AreEqual(TurnResult.Continued, s.ResolveTurn());
+
+            s.SelectMove(4, TimingGrade.Miss);
+            Assert.AreEqual(0, s.ComboCount, "次のターンの最初の Miss では切れる");
         }
 
         [Test]

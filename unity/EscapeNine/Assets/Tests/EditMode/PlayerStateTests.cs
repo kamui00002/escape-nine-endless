@@ -48,6 +48,17 @@ namespace EscapeNine.Tests.EditMode
         }
 
         [Test]
+        public void HighestFloor_SavedAs101_IsReadAs100()
+        {
+            // 1.2.6 までは 100 階クリアが 101 で保存された (B-17)
+            PlayerPrefs.SetInt("highestFloor", 101);
+            Assert.AreEqual(100, new PlayerState().HighestFloor);
+
+            PlayerPrefs.SetInt("highestFloor", 57);
+            Assert.AreEqual(57, new PlayerState().HighestFloor);
+        }
+
+        [Test]
         public void Defaults_DebugValuesMatchSwift()
         {
             var state = new PlayerState();
