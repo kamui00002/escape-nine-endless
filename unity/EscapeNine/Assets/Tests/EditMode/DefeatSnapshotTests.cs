@@ -32,7 +32,7 @@ namespace EscapeNine.Tests.EditMode
         public void TimeOut_KeepsBoardWithoutSafeCells()
         {
             var s = NewSession();
-            s.StartGame(1, 1, 9);
+            s.StartGame(4, 1, 9); // 1〜3 階は足踏みになる
 
             Assert.AreEqual(TurnResult.Defeated, s.ResolveTurn()); // 移動先を選ばない
             Assert.AreEqual(DefeatReason.TimeOut, s.LastDefeatReason);
@@ -48,10 +48,25 @@ namespace EscapeNine.Tests.EditMode
         }
 
         [Test]
+        public void Caught_SafeCells_IncludeStayingOnlyOnGraceFloors()
+        {
+            // 1〜3 階は足踏みできるので、「その場 (1)」も助かったマス。4 階からは留まれない
+            for (int floor = 1; floor <= 5; floor++)
+            {
+                var s = NewSession();
+                s.StartGame(floor, 1, 3);
+                s.PendingPlayerMove = 2; // 鬼 (3 → 2) の行き先に飛び込む
+                Assert.AreEqual(TurnResult.Defeated, s.ResolveTurn());
+                var expected = floor <= GameConfig.NoTimeoutFloorLimit ? new[] { 1, 4 } : new[] { 4 };
+                CollectionAssert.AreEqual(expected, s.LastDefeatSnapshot.SafeCells, $"{floor} 階");
+            }
+        }
+
+        [Test]
         public void Caught_SameCell_KeepsMovesAndSafeCells()
         {
             var s = NewSession();
-            s.StartGame(1, 1, 3);
+            s.StartGame(4, 1, 3);
             Assert.AreEqual(2, s.PlannedEnemyMove, "前提: 鬼は 3 から 2 へ寄る");
 
             s.PendingPlayerMove = 2; // 鬼の行き先に飛び込む
@@ -152,11 +167,11 @@ namespace EscapeNine.Tests.EditMode
         public void Snapshot_ClearedOnNewRunAndNextFloor()
         {
             var s = NewSession();
-            s.StartGame(1, 1, 9);
+            s.StartGame(4, 1, 9);
             s.ResolveTurn(); // 時間切れ
             Assert.IsNotNull(s.LastDefeatSnapshot);
 
-            s.StartGame(1, 1, 9);
+            s.StartGame(4, 1, 9);
             Assert.IsNull(s.LastDefeatSnapshot, "次のランに前の盤面を持ち越さない");
 
             s.ResolveTurn();
@@ -188,11 +203,15 @@ namespace EscapeNine.Tests.EditMode
         }
 
         [Test]
-        public void SafeCells_NeverIncludeStaying()
+        public void SafeCells_StayingFollowsTheSameExclusions()
         {
-            // Unity には時間切れの猶予 (足踏み) が無いので、動く前のマスは候補に入れない
-            var safe = DefeatSnapshot.SafeCellsFor(5, 2, 3, 2, null, null);
-            Assert.IsFalse(safe.Contains(5));
+            // 5 → 2 で捕まった (鬼 3 → 2)。留まれる階なら 5 も助かった
+            Assert.IsFalse(DefeatSnapshot.SafeCellsFor(5, 2, 3, 2, null, null).Contains(5));
+            Assert.IsTrue(DefeatSnapshot.SafeCellsFor(5, 2, 3, 2, null, null, canStay: true).Contains(5));
+            // 鬼が 5 に来た (すれ違い) なら、留まっても捕まる
+            Assert.IsFalse(DefeatSnapshot.SafeCellsFor(5, 2, 2, 5, null, null, canStay: true).Contains(5));
+            // 足踏みして捕まったとき、「その場」は選んだマスそのもの
+            Assert.IsFalse(DefeatSnapshot.SafeCellsFor(5, 5, 2, 5, null, null, canStay: true).Contains(5));
         }
 
         [Test]

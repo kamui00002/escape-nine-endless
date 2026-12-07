@@ -32,7 +32,7 @@ namespace EscapeNine.Tests.EditMode
         public void Timeout_WhenNoPendingMove()
         {
             var s = NewSession();
-            s.StartGame(1, 1, 9);
+            s.StartGame(4, 1, 9); // 1〜3 階は足踏みになる (EntryGraceTests)
             s.PendingPlayerMove = null;
 
             Assert.AreEqual(TurnResult.Defeated, s.ResolveTurn());

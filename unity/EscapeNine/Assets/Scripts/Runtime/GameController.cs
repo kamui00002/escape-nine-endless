@@ -891,7 +891,15 @@ namespace EscapeNine.Runtime
                     _audio.PlayCountdownTick(isDeadline);
                     if (isDeadline)
                     {
-                        ResolveTurnNow();
+                        if (Session.IsWaitingForFirstMove && Session.PendingPlayerMove == null)
+                        {
+                            // 階の最初の 1 手は、タップされるまで待つ。拍は鳴り続け、カウントは満タンに戻る (Swift: onTurnDeadline の早期 return)
+                            TurnCountdown = EffectiveTurnBeats;
+                        }
+                        else
+                        {
+                            ResolveTurnNow();
+                        }
                     }
                     OnStateChanged?.Invoke(); // カウントダウン表示 / 盤面の再描画
                     break;
@@ -925,6 +933,7 @@ namespace EscapeNine.Runtime
             int previousPlayerPosition = Session.PlayerPosition;
             int previousEnemyPosition = Session.EnemyPosition;
             int skillUsesBefore = Session.SkillUsageCount;
+            bool playerMoves = Session.PendingPlayerMove != null; // 未選択のまま続くのは、序盤の足踏みだけ
             var result = Session.ResolveTurn();
 
             // 透明化の衝突吸収検知: 透明化キャラで Continued かつスキル消費が増えた = 吸収発生
@@ -940,7 +949,7 @@ namespace EscapeNine.Runtime
             switch (result)
             {
                 case TurnResult.Continued:
-                    _audio.PlaySfx("move");
+                    if (playerMoves) _audio.PlaySfx("move"); // 足踏みのときは鳴らさない (Swift: !isGraceIdle)
                     // ニアミス: 鬼がさっきまで自分のいたマスに入った (Swift: showEnemyWhiff)。
                     // 鬼が動いていない (拘束中など) ときは空振りにしない (Swift と同じ条件)。
                     if (CharacterFace.IsEnemyWhiff(previousPlayerPosition, previousEnemyPosition, Session.EnemyPosition))

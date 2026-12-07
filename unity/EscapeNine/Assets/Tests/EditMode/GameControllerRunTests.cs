@@ -114,6 +114,67 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(100, new RankingStore().GetTopScore(), "手元のランキングが 101 で保存されない");
         }
 
+        // MARK: - 最初の 1 手を待つ・足踏み (Swift 97b9aa4: isWaitingForFirstMove / isGraceIdle)
+
+        /// <summary>拍を n 回進める (Conductor.OnBeat の代わり)。</summary>
+        private void Beats(int n)
+        {
+            for (int i = 0; i < n; i++) Call(_game, "HandleBeat", i);
+        }
+
+        /// <summary>開始直後の 1 拍は減らさない (吸収される) ので、先に流しておく。</summary>
+        private void StartAndAbsorbFirstBeat(int floor)
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard, floor);
+            _game.Session.PlayerPosition = 1;
+            _game.Session.EnemyPosition = 9;
+            Beats(1);
+            Assert.AreEqual(GameConfig.TurnCountdownBeats, _game.TurnCountdown, "前提: 最初の拍では減らない");
+        }
+
+        [TestCase(1)]
+        [TestCase(4)]
+        public void FirstMove_IsWaitedFor(int floor)
+        {
+            StartAndAbsorbFirstBeat(floor);
+            var s = _game.Session;
+            int planned = s.PlannedEnemyMove;
+
+            Beats(GameConfig.TurnCountdownBeats * 4);
+            Assert.AreEqual(GameStatus.Playing, s.Status, "最初の 1 手は、何拍でも待つ");
+            Assert.AreEqual(9, s.EnemyPosition, "待っている間は鬼も動かない");
+            Assert.AreEqual(planned, s.PlannedEnemyMove, "待っている間に予告は変わらない");
+            Assert.AreEqual(GameConfig.TurnCountdownBeats, _game.TurnCountdown, "カウントは満タンに戻る");
+
+            Beats(1);
+            Assert.AreEqual(GameConfig.TurnCountdownBeats - 1, _game.TurnCountdown, "待っている間も拍は進む");
+            _game.RequestMove(2);
+            Beats(GameConfig.TurnCountdownBeats - 1);
+            Assert.AreEqual(2, s.PlayerPosition, "選んだら、次の締切で動く");
+            Assert.AreEqual(1, s.TurnCount);
+        }
+
+        [Test]
+        public void AfterFirstMove_Floor4TimesOut_Floor1Idles()
+        {
+            StartAndAbsorbFirstBeat(4);
+            _game.RequestMove(2);
+            Beats(GameConfig.TurnCountdownBeats);
+            Beats(GameConfig.TurnCountdownBeats);
+            Assert.AreEqual(DefeatReason.TimeOut, _game.Session.LastDefeatReason, "4 階: 2 手目からは時間切れで負け");
+
+            StartAndAbsorbFirstBeat(1);
+            _game.RequestMove(2);
+            Beats(GameConfig.TurnCountdownBeats);
+            int enemy = _game.Session.EnemyPosition;
+            Assert.AreEqual(1, _game.Session.TurnCount);
+            _game.Session.PlayerPosition = enemy == 9 ? 1 : 10 - enemy; // 次の一手で捕まらない離れたマスへ
+            Beats(GameConfig.TurnCountdownBeats);
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "1 階: 足踏み");
+            Assert.AreEqual(1, _game.Session.TurnCount, "足踏みのターンは数えない");
+            Assert.AreNotEqual(enemy, _game.Session.EnemyPosition, "鬼は動く");
+        }
+
         // MARK: - タイミング判定 (Swift 97b9aa4: 選び直しでは判定しない)
 
         [Test]

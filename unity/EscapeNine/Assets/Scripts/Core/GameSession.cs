@@ -53,6 +53,10 @@ namespace EscapeNine.Core
         /// 影の軽業で残数を温存した斜め移動も「使った」に数える。レリックのチャージ (心話の絆の疑似拘束・不死鳥・盾) は数えない。</summary>
         public bool SkillUsedThisRun { get; private set; }
         public int? PendingPlayerMove { get; set; }
+        /// <summary>階の最初の 1 手を待っている間は true (1 階も次の階も)。Swift: isWaitingForFirstMove (97b9aa4)。
+        /// 待つ判断は GameController がする (待っている間は締切が来ても ResolveTurn を呼ばない)。
+        /// ResolveTurn はこれを見ないので、テストやシミュレータは今までどおり直接ターンを進められる。</summary>
+        public bool IsWaitingForFirstMove { get; private set; }
         public HashSet<int> DisappearedCells { get; private set; } = new HashSet<int>();
         public bool IsSkillActive { get; set; }
         public int EnemyStoppedTurns { get; set; }
@@ -148,6 +152,9 @@ namespace EscapeNine.Core
 
         public bool IsBossFloor => Floor.IsBossFloor(CurrentFloor);
 
+        /// <summary>選ばずに締切を迎えても負けず、その場に留まれる階か (序盤だけ)。Swift: currentFloor &lt;= noTimeoutFloorLimit</summary>
+        private bool CanStayThisFloor => CurrentFloor <= GameConfig.NoTimeoutFloorLimit;
+
         /// <summary>コンボによるスコア倍率。Swift: scoreMultiplier
         /// レリック(#14 連鎖の証)の ComboThresholdReduction をしきい値から減算し、
         /// レリック(#15 加速の証)の ComboThresholdBonusMultiplier をしきい値到達時の倍率に加算する。</summary>
@@ -177,6 +184,7 @@ namespace EscapeNine.Core
             SkillUsageCount = 0;
             SkillUsedThisRun = false;
             PendingPlayerMove = null;
+            IsWaitingForFirstMove = true;
             IsSkillActive = false;
             EnemyStoppedTurns = 0;
             ShieldActive = false;
@@ -250,6 +258,7 @@ namespace EscapeNine.Core
             }
 
             PendingPlayerMove = null;
+            IsWaitingForFirstMove = true;
             IsSkillActive = false;
             EnemyStoppedTurns = 0;
             ShieldActive = false;
@@ -284,20 +293,23 @@ namespace EscapeNine.Core
         /// <summary>
         /// 1ターンを解決する。Swift の onTurnDeadline() を UI/音声/遅延なしで再現。
         /// 事前に PendingPlayerMove を SelectMove か直接代入で設定しておく。
+        /// 未選択なら、序盤 (NoTimeoutFloorLimit 階まで) はその場で足踏み、それより上は時間切れで負け。
+        /// 足踏みでも鬼は動き、衝突・吸収は普通に判定する。ターンは数えず、ダッシュの発動も残す (Swift: isGraceIdle、97b9aa4)。
         /// </summary>
         public TurnResult ResolveTurn()
         {
             if (Status != GameStatus.Playing) return TurnResult.Continued;
 
-            // 移動先未選択 → 時間切れ
-            if (PendingPlayerMove == null)
+            bool isGraceIdle = PendingPlayerMove == null && CanStayThisFloor;
+            if (PendingPlayerMove == null && !isGraceIdle)
             {
                 return Defeat(DefeatReason.TimeOut,
                     DefeatSnapshot.ForTimeOut(PlayerPosition, EnemyPosition, DisappearedCells));
             }
-            int next = PendingPlayerMove.Value;
+            int next = PendingPlayerMove ?? PlayerPosition;
 
-            var (isValid, shouldConsume) = ValidateMove(PlayerPosition, next);
+            // 足踏みは動ける先の検査をしない (その場は「動ける先」に入っていないため)
+            var (isValid, shouldConsume) = isGraceIdle ? (true, false) : ValidateMove(PlayerPosition, next);
             if (!isValid)
             {
                 return Defeat(DefeatReason.CaughtByEnemy);
@@ -317,7 +329,7 @@ namespace EscapeNine.Core
                 if (!skillSaved) SkillUsageCount++;
                 SkillUsedThisRun = true; // 温存しても、スキルで動いたことに変わりはない
             }
-            IsSkillActive = false;
+            if (!isGraceIdle) IsSkillActive = false;
 
             if (DisappearedCells.Contains(next))
             {
@@ -403,13 +415,17 @@ namespace EscapeNine.Core
                     // 別のマスを選んでいれば助かったか (Swift 998fd33: defeatSnapshot.safeCells / escapeExistedOnDefeat)
                     return Defeat(DefeatReason.CaughtByEnemy,
                         DefeatSnapshot.ForCaught(previousPlayer, next, previousEnemy, nextEnemy, DisappearedCells, bossZone,
-                            safeCellsKnown: !enemyMoveDependedOnChoice));
+                            safeCellsKnown: !enemyMoveDependedOnChoice, canStay: CanStayThisFloor));
                 }
             }
 
+            _planSerial++; // 鬼の予告は次のターンの盤面で決め直す (足踏みでも鬼は動いたので決め直す)
+
+            // 足踏みのターンは数えない (逃げた回数だけがクリアに近づく)
+            if (isGraceIdle) return TurnResult.Continued;
+
             TurnCount++;
             _bossPatternTurnCounter++; // Phase 5c: ボス階以外でも加算するが、非ボス階では未参照のため無害
-            _planSerial++; // 鬼の予告は次のターンの盤面で決め直す
             if (TurnCount >= MaxTurns) return TurnResult.FloorCleared;
             return TurnResult.Continued;
         }
@@ -629,6 +645,7 @@ namespace EscapeNine.Core
 
             bool isFirstSelectionThisTurn = PendingPlayerMove == null; // ターンの解決・階の始まりで null に戻る
             PendingPlayerMove = position;
+            IsWaitingForFirstMove = false;
             if (!isFirstSelectionThisTurn) return true;
 
             if (grade == TimingGrade.Just || grade == TimingGrade.Good)

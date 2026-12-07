@@ -84,6 +84,9 @@ namespace EscapeNine.Core
         public const int TurnCountdownBeats = 3;
         public const int GameStartCountdownBeats = 3;
 
+        /// <summary>この階までは「時間切れ = その場で足踏み」。鬼は動くので、捕まれば負け。Swift: Constants.noTimeoutFloorLimit (97b9aa4)</summary>
+        public const int NoTimeoutFloorLimit = 3;
+
         // Countdown Audio
         public const double CountdownLowFrequency = 440.0;
         public const double CountdownHighFrequency = 880.0;

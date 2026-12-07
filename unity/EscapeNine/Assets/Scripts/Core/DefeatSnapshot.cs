@@ -57,11 +57,12 @@ namespace EscapeNine.Core
         /// <param name="forbidden">入ったら負けるマス (Unity 独自: ボス階③威圧のマス。Swift には無いので空)。</param>
         /// <param name="safeCellsKnown">false = 別のマスを選んでいたら鬼の行き先も変わっていたので、助かったマスが分からない
         /// (Unity 独自: #2 残像のヴェールで、斜めに動いたターンだけ鬼が Easy で動いたとき)。助かったマスは無しにする。</param>
+        /// <param name="canStay">その場に留まれる階か (序盤の足踏み)。</param>
         public static DefeatSnapshot ForCaught(int playerFrom, int playerTo, int enemyFrom, int enemyTo,
-            ICollection<int> disappeared, ICollection<int> forbidden, bool safeCellsKnown = true)
+            ICollection<int> disappeared, ICollection<int> forbidden, bool safeCellsKnown = true, bool canStay = false)
         {
             var safe = safeCellsKnown
-                ? SafeCellsFor(playerFrom, playerTo, enemyFrom, enemyTo, disappeared, forbidden)
+                ? SafeCellsFor(playerFrom, playerTo, enemyFrom, enemyTo, disappeared, forbidden, canStay)
                 : new HashSet<int>();
             return new DefeatSnapshot(playerFrom, playerTo, enemyFrom, enemyTo, disappeared, safe);
         }
@@ -71,15 +72,16 @@ namespace EscapeNine.Core
         /// 鬼の動きはプレイヤーの「動く前」の位置だけで決まる (同時移動) ので、別のマスを選んでも鬼は enemyTo へ動く。
         ///   候補 = 動く前のマスから上下左右 (スキルの移動先は含めない) − 消失マス
         ///   除く = 鬼の行き先と同じマス / 鬼とすれ違うマス / 実際に選んだマス
-        /// Swift は 1〜3 階 (noTimeoutFloorLimit) だけ「その場に留まる」も候補に入れるが、Unity には
-        /// 時間切れの猶予 (足踏み) が無く留まれないので入れない (unity/PARITY_GAPS.md A 表)。
-        /// 威圧のマス (forbidden) を除くのも Unity 独自 (入れば負けるマスに緑のチェックを付けないため)。
+        /// 足踏みできる階 (canStay。1〜3 階 = noTimeoutFloorLimit) だけ「その場に留まる」も候補に入れる。
+        /// 威圧のマス (forbidden) を除くのは Unity 独自 (入れば負けるマスに緑のチェックを付けないため)。
         /// </summary>
         public static HashSet<int> SafeCellsFor(int playerFrom, int playerTo, int enemyFrom, int enemyTo,
-            ICollection<int> disappeared, ICollection<int> forbidden)
+            ICollection<int> disappeared, ICollection<int> forbidden, bool canStay = false)
         {
             var safe = new HashSet<int>();
-            foreach (int candidate in GameEngine.GetAvailableMoves(playerFrom))
+            var candidates = new List<int>(GameEngine.GetAvailableMoves(playerFrom));
+            if (canStay) candidates.Add(playerFrom);
+            foreach (int candidate in candidates)
             {
                 if (disappeared != null && disappeared.Contains(candidate)) continue;
                 if (forbidden != null && forbidden.Contains(candidate)) continue;
