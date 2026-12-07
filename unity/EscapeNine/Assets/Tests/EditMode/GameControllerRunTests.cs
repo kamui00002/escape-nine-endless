@@ -237,6 +237,90 @@ namespace EscapeNine.Tests.EditMode
             CollectionAssert.AreEqual(new[] { 1, 0 }, RunStartCountdown(), "2 階からは 1 だけ数える");
         }
 
+        // MARK: - 曲の始め方と速さ (Swift 998fd33: startGameMusicFromTop / setMusicTempo)
+
+        private AudioDirector Audio => _go.GetComponent<AudioDirector>();
+        private Conductor Beat => _go.GetComponent<Conductor>();
+
+        [Test]
+        public void Music_StartsFromTopWithFirstBeat_AfterCountdown()
+        {
+            _player.DebugSkipStartCountdown = false;
+            Audio.PlayMenuBgm();
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            Assert.IsNull(Audio.CurrentBgmName, "カウントの間は前の曲を止めて、まだ鳴らさない");
+
+            RunStartCountdown();
+            Assert.AreEqual("bgm_early", Audio.CurrentBgmName);
+            Assert.AreEqual(Beat.SongStartDspTime, Audio.MusicStartDspTime + AudioDirector.PitchShifterLatency, 1e-6, "聞こえる曲の頭 = 拍 0");
+            Assert.Greater(AudioDirector.PitchShifterLatency, 0.0);
+            Assert.AreEqual(70.0 / GameConfig.BgmEarlyBaseBPM, Audio.MusicRate, 1e-6);
+            Assert.IsTrue(Audio.IsMusicPitchCorrected);
+        }
+
+        [Test]
+        public void Music_NextFloorKeepsPlaying_AndFollowsConductorBpm()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 9);
+            double startedAt = Audio.MusicStartDspTime;
+            ClearFloorNow();
+            if (_game.IsRouteChoicePending) _game.ChooseRoute(RouteChoice.Safe);
+            if (_game.IsRelicDraftPending) _game.ChooseRelic(_game.CurrentDraftCandidates[0].Id);
+            _game.Session.Relics.BpmMultiplierBonus = 0.1; // #15 加速の証
+            _game.AdvanceToNextFloor();
+
+            Assert.AreEqual(10, _game.Session.CurrentFloor, "前提: 次の階");
+            Assert.AreEqual(startedAt, Audio.MusicStartDspTime, "曲は頭に戻さない");
+            Assert.AreEqual(Floor.CalculateBPM(10) * 1.1, Beat.bpm, 1e-6, "前提: 拍にもレリックが効いている");
+            Assert.AreEqual(Beat.bpm / GameConfig.BgmEarlyBaseBPM, Audio.MusicRate, 1e-6);
+        }
+
+        [Test]
+        public void Music_SwitchesSongAtFloor51()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 50);
+            Assert.AreEqual("bgm_early", Audio.CurrentBgmName);
+            ClearFloorNow();
+            if (_game.IsRouteChoicePending) _game.ChooseRoute(RouteChoice.Safe);
+            if (_game.IsRelicDraftPending) _game.ChooseRelic(_game.CurrentDraftCandidates[0].Id);
+            _game.AdvanceToNextFloor();
+
+            Assert.AreEqual("bgm_late", Audio.CurrentBgmName);
+            Assert.AreEqual(Beat.bpm / GameConfig.BgmLateBaseBPM, Audio.MusicRate, 1e-6);
+        }
+
+        [Test]
+        public void Music_ReturnsToNormalSpeed_OutsideGame()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            Assert.AreNotEqual(1.0, Audio.MusicRate, "前提: ゲーム中は速さが変わっている");
+            Call(_game, "EndGame", false);
+            Assert.AreEqual("bgm_gameover", Audio.CurrentBgmName);
+            Assert.AreEqual(1.0, Audio.MusicRate);
+            Assert.IsFalse(Audio.IsMusicPitchCorrected);
+
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            _game.QuitToHome();
+            Assert.AreEqual("bgm_menu", Audio.CurrentBgmName);
+            Assert.AreEqual(1.0, Audio.MusicRate);
+            Assert.IsFalse(Audio.IsMusicPitchCorrected);
+        }
+
+        [TestCase("bgm_early", GameConfig.BgmEarlyLoopBeats, GameConfig.BgmEarlyBaseBPM)]
+        [TestCase("bgm_late", GameConfig.BgmLateLoopBeats, GameConfig.BgmLateBaseBPM)]
+        public void GameMusicFile_LoopsOnTheBeat(string name, int beats, double bpm)
+        {
+            var clip = Resources.Load<AudioClip>("Sounds/BGM/" + name);
+            Assert.AreEqual(beats * 60.0 / bpm, (double)clip.samples / clip.frequency, 0.002, "1 周がちょうど拍の数 (ずれると 1 周ごとに拍から離れる)");
+
+            Assert.IsTrue(clip.LoadAudioData());
+            var head = new float[clip.frequency / 100 * clip.channels]; // 頭の 10 ms
+            clip.GetData(head, 0);
+            float peak = 0f;
+            foreach (float v in head) peak = Mathf.Max(peak, Mathf.Abs(v));
+            Assert.Greater(peak, 0.02f, "頭に無音が無い");
+        }
+
         // MARK: - 初めてのゲームの印と計測 (Swift 97b9aa4: hasPlayedFirstGame / eg_first_move)
 
         [Test]

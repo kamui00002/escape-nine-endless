@@ -524,8 +524,7 @@ namespace EscapeNine.Runtime.UI
         {
             App.I.Audio.PlaySfx("button_tap");
             var player = App.I.Player;
-            // Swift は遷移前に stopBGMMusic() するが、Unity では StartNewRun 内の
-            // PlayBgmForFloor が即座に曲を差し替えるため明示 Stop は不要 (意図的省略)。
+            // メニューの曲は StartNewRun が止める (Swift は遷移前に stopBGMMusic())。
             App.I.Game.StartNewRun(player.SelectedCharacter, player.SelectedAILevel);
             App.I.Router.Show(ScreenId.Game);
         }

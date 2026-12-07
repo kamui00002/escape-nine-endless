@@ -22,6 +22,17 @@ namespace EscapeNine.Core
 
         /// <summary>BGM 切替: この階層までは曲A (bgm_early)、以降は曲B (bgm_late)。</summary>
         public const int BgmEarlyMaxFloor = 50;
+
+        // 曲そのもののテンポと拍の数 (Swift: Constants.bgmEarlyBaseBPM / bgmLateBaseBPM)。再生の速さ = 階の BPM ÷ この値 (MusicTempo)。
+        // bgm_early.ogg / bgm_late.ogg は、Swift の m4a を 1 拍目からこの拍数ちょうどで切ったもの。曲を差し替えたらここも変える。
+        // mp3 は頭に無音が入り (2026-12-08 の実測で 51 ms)、1 周も約 80 ms 長くなって拍からずれていくので使わない。
+        public const double BgmEarlyBaseBPM = 100.97;
+        public const double BgmLateBaseBPM = 100.06;
+        public const int BgmEarlyLoopBeats = 80;
+        public const int BgmLateLoopBeats = 64;
+        public const double BgmMinPlaybackRate = 0.5;
+        public const double BgmMaxPlaybackRate = 2.0;
+
         public const int BaseTurns = 5;
         public const int TurnsPerFloorStep = 10; // 10階ごとにターン数+1
 

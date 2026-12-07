@@ -88,7 +88,7 @@ unity/setup/            # ローカル立ち上げの完全自動化
 
 ### 3. Phase 0 プロトタイプ (リズム精度ゲート) ★最重要
 1. 空シーンに空 GameObject を作り `Conductor` をアタッチ (AudioSource は自動追加)
-2. `song` に既存 BGM (`Resources/Sounds/BGM/` の bgm_*.mp3 を流用) を割り当て
+2. `song` に既存 BGM (`Resources/Sounds/BGM/` の bgm_early を流用) を割り当て
 3. 最小の入力→`Conductor.CheckMoveTiming()` 判定→ヒット/ミス表示 の仮UIを作る
 4. **iOS 実機ビルド**して、Swift 版と同等以上のタイミング体感が出るか確認
 5. → **GO/NO-GO 判定** (親プラン §6)。OK なら Phase 1〜へ全力、NG なら移行方針を再検討

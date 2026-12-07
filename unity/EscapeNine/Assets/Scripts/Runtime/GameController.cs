@@ -185,6 +185,7 @@ namespace EscapeNine.Runtime
         // TurnCountdown が即減り、現ターンの可動窓が不当に削られる (最悪、再開直後に即時間切れ死)。
         // Swift の BeatEngine.resume は lastBeatTime をリセットし最初の減算を丸1拍後にする — それに揃える。
         private bool _suppressNextBeatDecrement;
+        private bool _startMusicAtGo; // 次の GO! で曲を頭から鳴らすか (ランの最初の階だけ。次の階からは鳴らし続ける)
 
         /// <summary>Phase 5b: レリック #16 刻の猶予 (TurnCountdownBonus) を加算した実効ターン拍数 (§2.4)。
         /// Relics.None (=0) のときは _turnBeats と同値 = 既存挙動と完全一致。</summary>
@@ -353,7 +354,10 @@ namespace EscapeNine.Runtime
 
             // --- 音 → 状態 → 通知 の順 (Swift: startGame と同順) ---
             _audio.PlaySfx("game_start");                    // Swift: playSoundEffect(.gameStart)
-            _audio.PlayBgmForFloor(Session.CurrentFloor);    // Swift: playBGMMusic(.forFloor(currentFloor))
+            // 曲は開始カウントのあと、拍の頭と同時に頭から鳴らす (StartBeatClock)。それまでは前の曲を止めておく (Swift 998fd33)
+            _audio.StopBgm();
+            _audio.PrepareGameMusic(Session.CurrentFloor);
+            _startMusicAtGo = true;
 
             // Phase 5b: #15 加速の証 (BpmMultiplierBonus)。通常はラン開始時点で Relics.None のため恒等だが、
             // Phase 5c: 上の ApplyStarterPerk() でスターターパークが装備されていれば既にこの時点で
@@ -710,9 +714,6 @@ namespace EscapeNine.Runtime
             // スキルリセット通知 (Swift: showSkillReset) は UI 側で
             //   Session.CurrentFloor % GameConfig.SkillResetInterval == 1 を見て表示する。
 
-            // BGM 帯域が変わった場合のみ切替 (AudioDirector 側の同一 BGM ガードが Swift の条件を再現)
-            _audio.PlayBgmForFloor(Session.CurrentFloor);
-
             // Phase 5b: #15 加速の証 (BpmMultiplierBonus) を乗算してから Conductor へ渡す (§2.4)。
             // デバッグ上書き (DebugBPMOverride) はレリック乗算の対象外 (デバッグ値が最優先)。
             double bpm = ApplyRelicBpm(Floor.CalculateBPM(Session.CurrentFloor));
@@ -725,6 +726,8 @@ namespace EscapeNine.Runtime
                 skipCountdown = _player.DebugSkipStartCountdown;
             }
 #endif
+
+            _audio.ContinueGameMusic(Session.CurrentFloor, bpm);
 
             if (Session.IsBossFloor)
             {
@@ -841,7 +844,7 @@ namespace EscapeNine.Runtime
                 // Swift: startGameStartCountdown の #if DEBUG 早期 return (completion() を同期的に呼ぶ)
                 IsGameStartCountdownActive = false;
                 _phase = Phase.Playing;
-                _conductor.ChangeBPM(bpm);
+                StartBeatClock();
                 OnGameStarted?.Invoke();
                 RaiseBossPatternIfChanged(); // Phase 5c: ボス階なら最初のパターンをテレグラフ通知
                 return;
@@ -851,6 +854,15 @@ namespace EscapeNine.Runtime
             IsGameStartCountdownActive = true;
             _phase = Phase.StartCountdown;
             _startCountdownCoroutine = StartCoroutine(RunStartCountdown());
+        }
+
+        /// <summary>拍クロックを始める。ランの最初の階なら、曲も拍 0 と同時に頭から鳴らす (Swift: startBGM + startGameMusicFromTop)。</summary>
+        private void StartBeatClock()
+        {
+            _conductor.ChangeBPM(_startCountdownBpm);
+            if (!_startMusicAtGo) return;
+            _startMusicAtGo = false;
+            _audio.StartGameMusicFromTop(Session.CurrentFloor, _startCountdownBpm, _conductor.SongStartDspTime);
         }
 
         /// <summary>
@@ -873,7 +885,7 @@ namespace EscapeNine.Runtime
             _phase = Phase.Playing;
             OnCountdownTick?.Invoke(0);
             TurnCountdown = EffectiveTurnBeats; // Phase 5b #16 刻の猶予
-            _conductor.ChangeBPM(_startCountdownBpm);
+            StartBeatClock();
             OnGameStarted?.Invoke();
             RaiseBossPatternIfChanged(); // Phase 5c: ボス階なら最初のパターンをテレグラフ通知
             _startCountdownCoroutine = null;

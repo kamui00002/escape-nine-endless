@@ -19,7 +19,7 @@ namespace EscapeNine.Runtime
     public sealed class Conductor : MonoBehaviour
     {
         [Header("Audio")]
-        [Tooltip("ループ再生する BGM。Swift 版の bgm_*.mp3 を流用可。")]
+        [Tooltip("ループ再生する BGM (ゲーム本編では使わず、AudioDirector が鳴らす)。")]
         public AudioClip song;
 
         [Header("Beat")]
@@ -42,6 +42,9 @@ namespace EscapeNine.Runtime
         private double _dspSongStart = -1.0; // 曲頭の DSP 時刻。未開始は負値。
 
         private double SecondsPerBeat => 60.0 / bpm;
+
+        /// <summary>拍 0 の DSP 時刻 (未開始は負)。曲をこの時刻に頭から鳴らすと、曲の拍とゲームの拍がそろう。</summary>
+        public double SongStartDspTime => _dspSongStart;
 
         private void Awake()
         {

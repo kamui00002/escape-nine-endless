@@ -6,10 +6,14 @@
 // に分離して再現する。メトロノームのチック音は Swift BeatEngine と同じ
 // プログラム生成トーン (880Hz / アクセント 1320Hz、指数減衰) を使う。
 //
+// ゲーム中の曲は、階の BPM に合わせて速さを変える (Swift 998fd33)。AudioSource.pitch で速さを変えると音の高さも変わるので、
+// BgmMixer の Pitch Shifter で高さだけ戻す (2026-12-07 持ち主の判断)。メニューとリザルトの曲はミキサーを通さない。
+//
 // 音量・ON/OFF は PlayerState に永続化 (Swift: UserDefaults "bgmVolume"/"seVolume" 等)。
 
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 using EscapeNine.Core;
 
 namespace EscapeNine.Runtime
@@ -20,12 +24,25 @@ namespace EscapeNine.Runtime
         private const string BgmPath = "Sounds/BGM/";
         private const string SfxPath = "Sounds/SFX/";
 
+        // MARK: - 音の高さを戻すミキサー (Resources/Sounds/BgmMixer.mixer: Master > Bgm に Pitch Shifter を 1 つ)
+        // .meta は git に入らないので GUID では参照せず、Resources.Load と名前で引く。
+        private const string MixerPath = "Sounds/BgmMixer";
+        private const string MixerGroupName = "Bgm";
+        private const string MixerPitchParam = "BgmPitch"; // 高さの倍率 (0.5〜2.0)
+
+        /// <summary>BgmMixer の Pitch Shifter の FFT size。変えるときはミキサーと両方変える。
+        /// 音はちょうどこのサンプル数だけ遅れて出る (2026-12-08 実測)。512 と 1024 は低音が濁り、4096 はドラムがぼやける。</summary>
+        private const int PitchShifterFftSize = 2048;
+
         // MARK: - 内部状態
         private AudioSource _bgmSource;       // 楽曲 (ループ/単発)
         private AudioSource _sfxSource;       // 効果音 + メトロノームチック (PlayOneShot)
         private AudioSource _heartbeatSource; // 心拍ループ (Swift: heartbeatPlayer と同じく独立経路)
         private PlayerState _player;
         private string _currentBgmName;       // Swift: currentBGMType (同一 BGM 再生中の no-op 判定用)
+        private double? _musicTargetBpm;      // 今の階の BPM。Swift: musicTargetBPM
+        private AudioMixer _mixer;
+        private AudioMixerGroup _musicGroup;  // 音の高さを戻すグループ (ゲーム中の曲だけ通す)
 
         private readonly Dictionary<string, AudioClip> _sfxCache = new Dictionary<string, AudioClip>();
 
@@ -196,13 +213,92 @@ namespace EscapeNine.Runtime
 
         // MARK: - BGM (固定契約 + 補助)
 
+        /// <summary>今の曲の名前。止まっているときは null。</summary>
+        public string CurrentBgmName => _currentBgmName;
+
+        /// <summary>今の曲の再生の速さ (1 = 等速)。</summary>
+        public double MusicRate { get; private set; } = 1.0;
+
+        /// <summary>今の曲がミキサーを通って、音の高さを戻しているか。</summary>
+        public bool IsMusicPitchCorrected { get; private set; }
+
+        /// <summary>StartGameMusicFromTop が曲を鳴らし始める時刻として予約した DSP 時刻 (まだなら負)。</summary>
+        public double MusicStartDspTime { get; private set; } = -1.0;
+
+        /// <summary>音の高さを戻すミキサーを通ると、音がこの秒数だけ遅れて出る。</summary>
+        public static double PitchShifterLatency => (double)PitchShifterFftSize / AudioSettings.outputSampleRate;
+
         /// <summary>
-        /// 階層に応じたゲーム BGM。Swift: AudioManager.BGMType.forFloor(_:)
-        /// Floor 1-30: early / 31-60: mid / それ以外: late (Swift の default 分岐を踏襲)。
+        /// ゲーム中の曲を読み込んでおく。開始カウントの前に呼ぶ
+        /// (鳴らす瞬間に読み込むと画面が止まり、予約した拍の頭に間に合わない)。
         /// </summary>
-        public void PlayBgmForFloor(int floor)
+        public void PrepareGameMusic(int floor)
         {
+            AudioClip clip = LoadBgmClip(BgmNameForFloor(floor));
+            if (clip != null) clip.LoadAudioData();
+        }
+
+        /// <summary>
+        /// ゲーム中の曲を頭から鳴らす。beatDspTime (拍 0 の DSP 時刻) に曲の 1 拍目が聞こえるよう、ミキサーの遅れのぶん早く鳴らし始める。
+        /// Swift: startGameMusicFromTop(_:bpm:)
+        /// </summary>
+        public void StartGameMusicFromTop(int floor, double bpm, double beatDspTime)
+        {
+            StopBgm();
+            _musicTargetBpm = bpm;
+            if (!SetBgm(BgmNameForFloor(floor), loop: true)) return;
+            MusicStartDspTime = beatDspTime - (IsMusicPitchCorrected ? PitchShifterLatency : 0.0);
+            _bgmSource.PlayScheduled(MusicStartDspTime);
+        }
+
+        /// <summary>
+        /// 次の階へ進んだ。曲の速さを新しい階の BPM に合わせる (曲は頭に戻さない)。曲が変わる階では、新しい曲に切り替える。
+        /// Swift: setMusicTempo(bpm:) + playBGMMusic(.forFloor)
+        /// </summary>
+        public void ContinueGameMusic(int floor, double bpm)
+        {
+            _musicTargetBpm = bpm;
+            ApplyMusicRate();
             PlayBgm(BgmNameForFloor(floor), loop: true);
+        }
+
+        /// <summary>曲の速さと、音の高さを戻す量を、今の曲と階の BPM に合わせる。</summary>
+        private void ApplyMusicRate()
+        {
+            double? songBpm = SongBpm(_currentBgmName);
+            MusicRate = MusicTempo.PlaybackRate(songBpm, _musicTargetBpm);
+            _bgmSource.pitch = (float)MusicRate;
+
+            // ゲーム中の曲だけミキサーを通す。ほかの曲は等速なので通さない (遅れも音質の変化も無い)。
+            // AudioMixer.SetFloat は Awake 中は効かないが、ゲーム中の曲は必ずそのあとに鳴る。
+            IsMusicPitchCorrected = songBpm.HasValue && EnsureMixer();
+            _bgmSource.outputAudioMixerGroup = IsMusicPitchCorrected ? _musicGroup : null;
+            if (IsMusicPitchCorrected) _mixer.SetFloat(MixerPitchParam, (float)(1.0 / MusicRate));
+        }
+
+        private bool EnsureMixer()
+        {
+            if (_musicGroup != null) return true;
+            _mixer = Resources.Load<AudioMixer>(MixerPath);
+            AudioMixerGroup[] groups = _mixer != null ? _mixer.FindMatchingGroups(MixerGroupName) : null;
+            if (groups == null || groups.Length == 0 || !_mixer.GetFloat(MixerPitchParam, out _))
+            {
+                Debug.LogWarning($"[AudioDirector] ミキサーが使えません (音の高さを戻せない): {MixerPath}");
+                return false;
+            }
+            _musicGroup = groups[0];
+            return true;
+        }
+
+        /// <summary>曲そのもののテンポ。ゲーム中の曲だけが持つ。Swift: BGMType.baseBPM</summary>
+        private static double? SongBpm(string bgmName)
+        {
+            switch (bgmName)
+            {
+                case "bgm_early": return GameConfig.BgmEarlyBaseBPM;
+                case "bgm_late": return GameConfig.BgmLateBaseBPM;
+                default: return null;
+            }
         }
 
         public void PlayMenuBgm()
@@ -235,20 +331,28 @@ namespace EscapeNine.Runtime
         {
             // 同じ BGM が再生中なら何もしない (Swift: playBGMMusic の先頭ガード)
             if (_currentBgmName == name && _bgmSource.isPlaying) return;
+            if (SetBgm(name, loop)) _bgmSource.Play();
+        }
 
-            var clip = Resources.Load<AudioClip>(BgmPath + name);
-            if (clip == null)
-            {
-                Debug.LogWarning($"[AudioDirector] BGM が見つかりません: {BgmPath}{name}");
-                _currentBgmName = null;
-                return;
-            }
+        /// <summary>曲・音量・速さを AudioSource に入れる (まだ鳴らさない)。ファイルが無ければ false。</summary>
+        private bool SetBgm(string name, bool loop)
+        {
+            AudioClip clip = LoadBgmClip(name);
+            _currentBgmName = clip != null ? name : null;
+            if (clip == null) return false;
 
             _bgmSource.clip = clip;
             _bgmSource.loop = loop;
             ApplyBgmSourceVolume();
-            _bgmSource.Play();
-            _currentBgmName = name;
+            ApplyMusicRate();
+            return true;
+        }
+
+        private static AudioClip LoadBgmClip(string name)
+        {
+            var clip = Resources.Load<AudioClip>(BgmPath + name);
+            if (clip == null) Debug.LogWarning($"[AudioDirector] BGM が見つかりません: {BgmPath}{name}");
+            return clip;
         }
 
         /// <summary>階層 → BGM ファイル名。切替判定にも使えるよう公開。</summary>
