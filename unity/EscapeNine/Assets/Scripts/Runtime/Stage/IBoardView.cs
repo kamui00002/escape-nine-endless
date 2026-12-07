@@ -41,6 +41,9 @@ namespace EscapeNine.Runtime.Stage
         /// <summary>盤面全体を振動させる (敗北時)。</summary>
         void Shake(float amplitude = 12f, float duration = 0.3f);
 
+        /// <summary>動けないマスが押された: そのマスを横に揺らし、動けるマスを一瞬光らせる (Swift: onInvalidTap → hintTrigger)。</summary>
+        void ShowUnavailableTap(int position);
+
         /// <summary>演出の中断残留を基準値へ戻す (GameScreen.ResetTransientUI から呼ばれる)。</summary>
         void ResetFxState();
     }

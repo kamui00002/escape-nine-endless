@@ -75,10 +75,8 @@ namespace EscapeNine.Runtime.Stage
                 return;
             }
 
-            if (_stage.IsEnemyCollider(hit.collider))
-            {
-                _stage.HandleCellTap(_stage.EnemyPosition);
-            }
+            int? pawnPosition = _stage.PositionOfPawn(hit.collider);
+            if (pawnPosition.HasValue) _stage.HandleCellTap(pawnPosition.Value);
         }
     }
 }

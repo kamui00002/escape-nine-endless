@@ -37,6 +37,8 @@ namespace EscapeNine.Runtime.Stage
         private Coroutine _punchRoutine;
         // 基準スケール倍率 (通常1.0 / ボス階でBossScaleMul)。PunchHop/ResetFx はこれを土台に合成する。
         private float _baseScaleMul = 1f;
+        private Vector3 _ground;
+        private float _shakeOffset;
 
         public static PawnView Create(Transform parent, string name)
         {
@@ -69,7 +71,21 @@ namespace EscapeNine.Runtime.Stage
         /// <summary>接地面 (x, z) 座標を設定し、浮遊高さを一定に保つ。</summary>
         public void SetGroundPosition(Vector3 groundXZ)
         {
-            transform.localPosition = new Vector3(groundXZ.x, HoverHeight, groundXZ.z);
+            _ground = groundXZ;
+            ApplyPosition();
+        }
+
+        /// <summary>乗っているマスの横揺れに合わせてずらす (動けないマスを押したとき)。</summary>
+        public void SetShakeOffset(float x)
+        {
+            if (x == _shakeOffset) return;
+            _shakeOffset = x;
+            ApplyPosition();
+        }
+
+        private void ApplyPosition()
+        {
+            transform.localPosition = new Vector3(_ground.x + _shakeOffset, HoverHeight, _ground.z);
         }
 
         /// <summary>ボス階の鬼を拡大表示して威圧感を出す (BoardStage.Render が毎回 session.IsBossFloor で駆動)。

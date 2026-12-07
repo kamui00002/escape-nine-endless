@@ -34,6 +34,7 @@
 
 using UnityEngine;
 using TMPro;
+using EscapeNine.Core; // GameConfig (揺れの秒数と幅)
 using EscapeNine.Runtime.UI; // UITheme (色パレット / FontAsset)
 using EscapeNine.Runtime.UI.Fx; // FxKit.MotionEnabled (Reduce Motion)
 
@@ -115,6 +116,26 @@ namespace EscapeNine.Runtime.Stage
         private float _disappearTarget;
         private float _disabledDim;
         private bool _isSelectedGlow; // 予約済み移動先マスの拍同期パルス発光 (オーナー: 矢印だと分かりづらい→マスを光らせる)
+        // ---- 動けないマスを押したときの反応 (Swift 998fd33: InvalidTapShake / hintFlash) ----
+        private const int ShakeRoundTrips = 3;         // Swift: sin(animatableData * .pi * 2 * 3)
+        private const float HintRiseSeconds = 0.12f;   // Swift: easeOut(0.12) で点く
+        private const float HintFadeDelay = 0.15f;     // Swift: easeIn(0.35).delay(0.15) で消える
+        private const float HintFadeSeconds = 0.35f;
+        private const float HintScale = 0.08f;         // Swift: scaleEffect(1.08)
+        private const float HintColorStrength = 0.75f; // 光の色への寄せ具合 (Swift の glow の代わり。目で合わせた値)
+
+        private readonly Transform _root;
+        private readonly Vector3 _center;
+        private float _shakeElapsed = -1f;             // 揺れ始めてからの秒数 (負 = 揺れていない)
+        private float _hintElapsed = -1f;              // 光り始めてからの秒数 (負 = 光っていない)
+        private bool _canShowHint;                     // 押して移動先に選べて、霧で隠れていないマスか
+
+        /// <summary>横揺れの今のずれ (World 単位)。上に乗っているコマも同じだけずらす (Swift はマスごと揺れる)。</summary>
+        public float ShakeOffset { get; private set; }
+
+        /// <summary>「動けるマス」の光の強さ (0〜1)。</summary>
+        public float HintLevel { get; private set; }
+
         private bool _bossAura;       // ボス階で鬼が乗るマスの赤い拍発光 (足元アオーラ。B案・縦に伸びない演出)
 
         // ---- Phase 5c ボステレグラフ ----
@@ -133,10 +154,12 @@ namespace EscapeNine.Runtime.Stage
         /// <summary>ボス足元アオーラの発光色 (深紅。鬼が乗るマスを拍で赤熱させ威圧感を出す。B案)。</summary>
         private static readonly Color BossAuraColor = new Color(1f, 0.18f, 0.06f);
 
-        private TileView(int position, Transform fill, Renderer fillRenderer,
+        private TileView(int position, Transform root, Transform fill, Renderer fillRenderer,
             TextMeshPro selectedMark, TextMeshPro fogMark, TextMeshPro xMark)
         {
             Position = position;
+            _root = root;
+            _center = root.localPosition;
             _fill = fill;
             _fillRenderer = fillRenderer;
             _selectedMark = selectedMark;
@@ -182,7 +205,7 @@ namespace EscapeNine.Runtime.Stage
             TextMeshPro xMark = CreateMark(rootGo.transform, "XMark", "x",
                 new Vector3(0f, markY, 0f), UITheme.Warning, 4.2f);
 
-            var view = new TileView(position, fillGo.transform, fillRenderer,
+            var view = new TileView(position, rootGo.transform, fillGo.transform, fillRenderer,
                 selectedMark, fogMark, xMark);
             view.ApplyBlend();
             return view;
@@ -215,6 +238,7 @@ namespace EscapeNine.Runtime.Stage
             else if (v.IsSelected) _normalFillColor = Color.Lerp(UITheme.Background, UITheme.Available, 0.40f);
             else _normalFillColor = ZoneGridTint;
 
+            _canShowHint = v.IsAvailable && v.IsVisible && !v.IsDisappeared && !v.Disabled;
             _disappearTarget = v.IsDisappeared ? 1f : 0f;
             _fogTarget = (!v.IsDisappeared && !v.IsVisible) ? 1f : 0f;
 
@@ -245,6 +269,50 @@ namespace EscapeNine.Runtime.Stage
             _bossAura = active;
         }
 
+        /// <summary>横に 3 往復揺らす (動けないマスを押した)。Reduce Motion では揺らさない。</summary>
+        public void Shake()
+        {
+            if (FxKit.MotionEnabled) _shakeElapsed = 0f;
+        }
+
+        /// <summary>動けるマスなら一瞬強く光らせる。Reduce Motion でも光だけは出す (行き先を教える情報のため)。</summary>
+        public void FlashIfAvailable()
+        {
+            if (_canShowHint) _hintElapsed = 0f;
+        }
+
+        /// <summary>揺れと光を途中でやめて元に戻す。</summary>
+        public void ResetFx()
+        {
+            _shakeElapsed = -1f;
+            _hintElapsed = -1f;
+            TickTapFx(0f);
+            ApplyBlend();
+        }
+
+        private void TickTapFx(float deltaTime)
+        {
+            ShakeOffset = 0f;
+            if (_shakeElapsed >= 0f)
+            {
+                _shakeElapsed += deltaTime;
+                float p = _shakeElapsed / GameConfig.InvalidTapShakeDuration;
+                if (p < 1f) ShakeOffset = Footprint * GameConfig.InvalidTapShakeRatio * Mathf.Sin(p * Mathf.PI * 2f * ShakeRoundTrips);
+                else _shakeElapsed = -1f;
+            }
+            _root.localPosition = _center + new Vector3(ShakeOffset, 0f, 0f);
+
+            HintLevel = 0f;
+            if (_hintElapsed >= 0f)
+            {
+                _hintElapsed += deltaTime;
+                float rise = Mathf.Clamp01(_hintElapsed / HintRiseSeconds);
+                float fade = Mathf.Clamp01((_hintElapsed - HintFadeDelay) / HintFadeSeconds);
+                HintLevel = (1f - (1f - rise) * (1f - rise)) * (1f - fade * fade); // easeOut で点き、easeIn で消える
+                if (fade >= 1f) _hintElapsed = -1f;
+            }
+        }
+
         /// <summary>霧フェード + 消失の崩落アニメの時間進行。BoardStage.Update() から毎フレーム呼ばれる。</summary>
         public void Tick(float deltaTime, float beatPhase)
         {
@@ -266,6 +334,7 @@ namespace EscapeNine.Runtime.Stage
             // Reduce Motion 時は明滅せず定常表示にするため位相を固定する。
             _telegraphPhase = FxKit.MotionEnabled ? beatPhase : 0f;
 
+            TickTapFx(deltaTime);
             ApplyBlend();
         }
 
@@ -304,6 +373,11 @@ namespace EscapeNine.Runtime.Stage
                 float pulse = 0.40f + 0.35f * (FxKit.MotionEnabled ? Mathf.Abs(Mathf.Sin(_telegraphPhase * Mathf.PI)) : 1f);
                 fill = Color.Lerp(fill, BossAuraColor, pulse);
             }
+
+            // 動けないマスを押したとき、代わりに動けるマスを光らせる (拍の発光より上に重ねる)
+            fill = Color.Lerp(fill, UITheme.Available, HintLevel * HintColorStrength);
+            float hintScale = 1f + (FxKit.MotionEnabled ? HintScale * HintLevel : 0f);
+            _fill.localScale = new Vector3(Footprint * hintScale, TileHeight, Footprint * hintScale);
 
             SetFillColor(fill);
 

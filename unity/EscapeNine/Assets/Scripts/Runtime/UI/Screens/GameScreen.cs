@@ -881,6 +881,7 @@ namespace EscapeNine.Runtime.UI
             game.OnStateChanged -= HandleStateChanged;
             game.OnBossWarning -= HandleBossWarning;
             game.OnBossPatternChanged -= HandleBossPatternChanged;
+            game.OnUnavailableCellTapped -= HandleUnavailableCellTapped;
         }
 
         private void TrySubscribe()
@@ -896,6 +897,7 @@ namespace EscapeNine.Runtime.UI
             game.OnStateChanged += HandleStateChanged;
             game.OnBossWarning += HandleBossWarning;
             game.OnBossPatternChanged += HandleBossPatternChanged; // Phase 5c: ボスパターン切替のカメラ演出
+            game.OnUnavailableCellTapped += HandleUnavailableCellTapped;
             _subscribed = true;
         }
 
@@ -1145,6 +1147,12 @@ namespace EscapeNine.Runtime.UI
             {
                 ShowTimingGrade(game.LastTimingGrade.Value);
             }
+        }
+
+        /// <summary>動けないマスを押した (タップ・キーボード共通)。「ここは違う」と、代わりに動けるマスを見せる。</summary>
+        private void HandleUnavailableCellTapped(int position)
+        {
+            if (isActiveAndEnabled) _board.ShowUnavailableTap(position);
         }
 
         /// <summary>鬼タップ = エルフの拘束 (Swift: viewModel.bindEnemy())。ガードは GameController 側。</summary>

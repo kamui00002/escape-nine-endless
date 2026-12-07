@@ -327,8 +327,59 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(8, _game.Session.PendingPlayerMove);
             Assert.AreEqual(first, _game.LastTimingGrade);
 
-            Assert.AreEqual(MoveRequestResult.Ignored, _game.RequestMove(9), "動けないマス");
+            Assert.AreEqual(MoveRequestResult.Unavailable, _game.RequestMove(9), "動けないマス");
             Assert.AreEqual(8, _game.Session.PendingPlayerMove);
+        }
+
+        // MARK: - 動けないマスを押したとき (Swift 998fd33: 無反応にせず、マスを揺らす)
+
+        private List<int> RecordUnavailableTaps()
+        {
+            var tapped = new List<int>();
+            _game.OnUnavailableCellTapped += tapped.Add;
+            return tapped;
+        }
+
+        [Test]
+        public void UnavailableCell_NotifiesOnlyWhilePlaying()
+        {
+            var tapped = RecordUnavailableTaps();
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            _game.Session.PlayerPosition = 5;
+            _game.Session.EnemyPosition = 1;
+
+            _game.RequestMove(6); // 動けるマス
+            CollectionAssert.IsEmpty(tapped);
+            _game.RequestMove(9); // 斜め
+            _game.RequestMove(5); // 自分のマス
+            CollectionAssert.AreEqual(new[] { 9, 5 }, tapped);
+
+            _game.PauseGame();
+            Assert.AreEqual(MoveRequestResult.Ignored, _game.RequestMove(9), "止まっている間は動けないマスの反応も出さない");
+            Assert.AreEqual(2, tapped.Count);
+        }
+
+        [Test]
+        public void EnemyTap_NotifiesOnlyWhenItCannotBindOrMove()
+        {
+            var tapped = RecordUnavailableTaps();
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy);
+            _game.Session.PlayerPosition = 5;
+
+            _game.Session.EnemyPosition = 9; // 離れた鬼
+            _game.TapEnemy();
+            CollectionAssert.AreEqual(new[] { 9 }, tapped);
+
+            _game.Session.EnemyPosition = 6; // 隣の鬼は「動けるマス」なので揺らさない (Swift: canMoveHere)
+            _game.TapEnemy();
+            Assert.AreEqual(1, tapped.Count);
+
+            _game.StartNewRun(CharacterType.Elf, AILevel.Easy);
+            _game.Session.PlayerPosition = 5;
+            _game.Session.EnemyPosition = 9;
+            _game.TapEnemy(); // エルフは離れた鬼も拘束できる
+            Assert.AreEqual(1, tapped.Count);
+            Assert.AreEqual(1, _game.Session.SkillUsageCount, "前提: 拘束した");
         }
 
         // MARK: - デイリー (Swift 97b9aa4: 通常の記録に入れない・勝敗を問わず 1 回で完了)

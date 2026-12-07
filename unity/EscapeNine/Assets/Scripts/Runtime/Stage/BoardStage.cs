@@ -49,6 +49,7 @@ namespace EscapeNine.Runtime.Stage
         private PawnView _player;
         private PawnView _enemy;
 
+        private int _playerPosition = -1;
         private int _enemyPosition = -1;
         private bool _snapNext = true;
 
@@ -157,6 +158,7 @@ namespace EscapeNine.Runtime.Stage
             ApplyZoneAndFog(session);
             ApplyBossTelegraph(session); // Phase 5c: ボスパターンのテレグラフ (タイル Render 前に確定させる)
 
+            _playerPosition = session.PlayerPosition;
             _enemyPosition = session.EnemyPosition;
             var available = session.GetAvailableMoves();
             int? selected = session.PendingPlayerMove;
@@ -238,6 +240,7 @@ namespace EscapeNine.Runtime.Stage
 
         private void RenderEmpty()
         {
+            _playerPosition = -1;
             _enemyPosition = -1;
             _gaze = null;
             for (int pos = 1; pos <= GameConfig.GridSize; pos++)
@@ -297,8 +300,17 @@ namespace EscapeNine.Runtime.Stage
             transform.localPosition = basePos;
         }
 
+        public void ShowUnavailableTap(int position)
+        {
+            if (position < 1 || position > GameConfig.GridSize) return;
+            _tiles[position].Shake();
+            for (int pos = 1; pos <= GameConfig.GridSize; pos++) _tiles[pos].FlashIfAvailable();
+        }
+
         public void ResetFxState()
         {
+            for (int pos = 1; pos <= GameConfig.GridSize; pos++) _tiles[pos].ResetFx();
+            SyncPawnShake();
             if (_shakeRoutine != null) { StopCoroutine(_shakeRoutine); _shakeRoutine = null; }
             transform.localPosition = Vector3.zero;
             if (_player != null) _player.ResetFx();
@@ -307,9 +319,14 @@ namespace EscapeNine.Runtime.Stage
 
         // ---- タップ振り分け (StageInput から呼ばれる。GridBoardWidget.HandleCellTap と同一ロジック) ----
 
-        public int EnemyPosition => _enemyPosition;
-
-        public bool IsEnemyCollider(Collider collider) => _enemy != null && collider == _enemy.Collider;
+        /// <summary>コマの絵に当たったタップを、そのコマがいるマスのタップに読み替える。コマでなければ null。
+        /// 自分のコマも数える (自分のマスは動けないマスなので、押したら揺れる)。</summary>
+        public int? PositionOfPawn(Collider collider)
+        {
+            if (_enemy != null && collider == _enemy.Collider) return _enemyPosition;
+            if (_player != null && collider == _player.Collider) return _playerPosition;
+            return null;
+        }
 
         public void HandleCellTap(int position)
         {
@@ -360,8 +377,16 @@ namespace EscapeNine.Runtime.Stage
             {
                 _tiles[pos].Tick(dt, beatPhase);
             }
+            SyncPawnShake();
 
             UpdateGazeMarker(beatPhase);
+        }
+
+        /// <summary>揺れているマスに乗ったコマも一緒に揺らす。</summary>
+        private void SyncPawnShake()
+        {
+            _player.SetShakeOffset(_playerPosition > 0 ? _tiles[_playerPosition].ShakeOffset : 0f);
+            _enemy.SetShakeOffset(_enemyPosition > 0 ? _tiles[_enemyPosition].ShakeOffset : 0f);
         }
 
         /// <summary>鬼の目線の三角を作る。鬼のコマの子にする (コマと一緒に動き、カメラの方を向く)。</summary>

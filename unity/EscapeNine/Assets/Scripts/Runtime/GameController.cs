@@ -27,9 +27,10 @@ namespace EscapeNine.Runtime
     /// <summary>GameController.RequestMove の結果。画面はこれを見て判定の表示を決める。</summary>
     public enum MoveRequestResult
     {
-        Ignored,   // 受け付けなかった (プレイ中でない・動けないマス)
-        Selected,  // そのターンの最初の選択 (タイミングを判定し、コンボを数えた)
-        Reselected // 同じターンの選び直し (行き先だけ変えた)
+        Ignored,     // 受け付けなかった (プレイ中でない)
+        Unavailable, // 動けないマス (OnUnavailableCellTapped を出した)
+        Selected,    // そのターンの最初の選択 (タイミングを判定し、コンボを数えた)
+        Reselected   // 同じターンの選び直し (行き先だけ変えた)
     }
 
     public sealed class GameController : MonoBehaviour
@@ -57,6 +58,10 @@ namespace EscapeNine.Runtime
         public event System.Action<int> OnFloorAdvanced;   // newFloor
         public event System.Action<DefeatReason> OnGameOver;
         public event System.Action OnStateChanged;         // HUD 再描画用の汎用通知
+
+        /// <summary>プレイ中に動けないマスが押された (引数 = マス)。盤面がそのマスを揺らし、動けるマスを光らせる。
+        /// キーボードの入力でも同じ反応になるよう、画面ではなくここから知らせる。Swift: GridCellView の onInvalidTap</summary>
+        public event System.Action<int> OnUnavailableCellTapped;
 
         // MARK: - 追加公開 API (契約に対して additive。UI 層が Swift の @Published 相当を読むため)
 
@@ -430,7 +435,11 @@ namespace EscapeNine.Runtime
 
             bool isFirstSelectionThisTurn = Session.PendingPlayerMove == null;
             TimingGrade grade = _conductor.TimingGradeNow();
-            if (!Session.SelectMove(position, grade)) return MoveRequestResult.Ignored;
+            if (!Session.SelectMove(position, grade))
+            {
+                OnUnavailableCellTapped?.Invoke(position);
+                return MoveRequestResult.Unavailable;
+            }
 
             if (!_firstMoveLogged)
             {
@@ -470,7 +479,15 @@ namespace EscapeNine.Runtime
             // 心話の絆が Runtime から一切発動できなかった)。
             bool canNativeBind = Session.Skill.Type == SkillType.Bind && Session.RemainingSkillUses > 0;
             bool canRelicBind = Session.Relics.PseudoBindCharges > 0;
-            if (!canNativeBind && !canRelicBind) return;
+            if (!canNativeBind && !canRelicBind)
+            {
+                // 拘束もできず動けもしない鬼のマス。隣の鬼は「動けるマス」なので知らせない (Swift: GridCellView の canMoveHere)
+                if (_phase == Phase.Playing && !Session.GetAvailableMoves().Contains(Session.EnemyPosition))
+                {
+                    OnUnavailableCellTapped?.Invoke(Session.EnemyPosition);
+                }
+                return;
+            }
 
             _audio.PlaySfx("skill");
             Session.BindEnemy();

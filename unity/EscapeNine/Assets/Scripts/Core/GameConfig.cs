@@ -56,6 +56,10 @@ namespace EscapeNine.Core
         // Skill Settings
         public const int SkillResetInterval = 10; // 10階層ごとにスキルリセット
 
+        // 動けないマスを押したときの反応 (Swift: Constants.invalidTapShake*)
+        public const float InvalidTapShakeDuration = 0.3f;
+        public const float InvalidTapShakeRatio = 0.06f; // 揺れ幅 (マスの一辺に対する比率)
+
         // 全画面広告の頻度 (Swift: Constants.interstitial*。判定は InterstitialPolicy)
         public const int InterstitialFreeGames = 3;                  // 最初の N プレイは出さない
         public const int InterstitialEveryNGames = 3;                // 以降 N 回に 1 回
