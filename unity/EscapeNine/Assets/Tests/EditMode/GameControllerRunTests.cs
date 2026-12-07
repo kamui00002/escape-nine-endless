@@ -6,6 +6,7 @@
 // 拍と 1.5 秒の演出の先は private メソッドを reflection で呼ぶ。
 // 分析は AnalyticsService が Edit モードでは送らない (本番の PostHog に混ざらない)。App.I が無いので世界ランキングにも送らない。
 
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
@@ -173,6 +174,104 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "1 階: 足踏み");
             Assert.AreEqual(1, _game.Session.TurnCount, "足踏みのターンは数えない");
             Assert.AreNotEqual(enemy, _game.Session.EnemyPosition, "鬼は動く");
+        }
+
+        // MARK: - 開始カウント (Swift 97b9aa4: GO! は表示だけ・2 階からは 1 拍)
+
+        /// <summary>開始カウントを最後まで進める (EditMode ではコルーチンが最初の yield で止まるので、自分で回す)。</summary>
+        private List<int> RunStartCountdown()
+        {
+            var ticks = new List<int>();
+            System.Action<int> record = ticks.Add;
+            _game.OnCountdownTick += record;
+            var routine = (IEnumerator)Call(_game, "RunStartCountdown");
+            while (routine.MoveNext()) { }
+            _game.OnCountdownTick -= record;
+            return ticks;
+        }
+
+        /// <summary>今の階をクリアして、クリア表示の状態にする。</summary>
+        private void ClearFloorNow()
+        {
+            var s = _game.Session;
+            s.TurnCount = s.MaxTurns - 1;
+            s.DisappearedCells.Clear();
+            s.PlayerPosition = 1;
+            s.EnemyPosition = 9;
+            s.PendingPlayerMove = 2;
+            Call(_game, "ResolveTurnNow");
+            Assert.IsTrue(_game.IsFloorClearPending, "前提: 階層クリア");
+        }
+
+        [Test]
+        public void StartCountdown_AcceptsInputAtGo()
+        {
+            _player.DebugSkipStartCountdown = false;
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            _game.Session.PlayerPosition = 1;
+            _game.Session.EnemyPosition = 9;
+            Assert.IsTrue(_game.IsGameStartCountdownActive);
+            Assert.AreEqual(MoveRequestResult.Ignored, _game.RequestMove(2), "カウント中は受け付けない");
+
+            CollectionAssert.AreEqual(new[] { 3, 2, 1, 0 }, RunStartCountdown());
+            Assert.IsFalse(_game.IsGameStartCountdownActive, "GO! と同時に終わる");
+            Assert.AreEqual(MoveRequestResult.Selected, _game.RequestMove(2), "GO! の表示中も受け付ける");
+
+            Beats(1);
+            Assert.AreEqual(GameConfig.TurnCountdownBeats, _game.TurnCountdown, "開始直後の拍では減らさない (最初のターンも丸 3 拍)");
+            Beats(1);
+            Assert.AreEqual(GameConfig.TurnCountdownBeats - 1, _game.TurnCountdown);
+        }
+
+        [Test]
+        public void StartCountdown_IsOneFromSecondFloorOfRun()
+        {
+            _player.DebugSkipStartCountdown = false;
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            RunStartCountdown();
+            ClearFloorNow();
+            _game.AdvanceToNextFloor();
+
+            Assert.AreEqual(2, _game.Session.CurrentFloor);
+            Assert.AreEqual(GameConfig.FloorTransitionCountdownBeats, _game.StartCountdownRemaining);
+            CollectionAssert.AreEqual(new[] { 1, 0 }, RunStartCountdown(), "2 階からは 1 だけ数える");
+        }
+
+        // MARK: - 階層クリアから次へ (Swift 97b9aa4: 1.2 秒で自動で進む)
+
+        [Test]
+        public void FloorClear_AutoAdvanceOnlyForTheClearedFloor()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            Assert.IsFalse(_game.IsFloorClearPendingFor(1), "プレイ中は進めない");
+            ClearFloorNow();
+            Assert.IsTrue(_game.IsFloorClearPendingFor(1));
+
+            _game.AdvanceToNextFloor(); // ボタンで先に進んだ
+            Assert.IsFalse(_game.IsFloorClearPendingFor(1), "あとから来た自動の分では進めない");
+            _game.AdvanceToNextFloor();
+            Assert.AreEqual(2, _game.Session.CurrentFloor, "二重に進まない");
+
+            ClearFloorNow();
+            Assert.IsFalse(_game.IsFloorClearPendingFor(1), "前の階の自動の分で、次の階のクリア表示を飛ばさない");
+            Assert.IsTrue(_game.IsFloorClearPendingFor(2));
+
+            _game.QuitToHome();
+            Assert.IsFalse(_game.IsFloorClearPendingFor(2), "ホームへ戻ったら進めない");
+        }
+
+        [Test]
+        public void LastFloorClear_DoesNotOfferRelic()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 99);
+            _game.Session.CurrentFloor = 99;
+            ClearFloorNow();
+            Assert.IsTrue(_game.IsRouteChoicePending || _game.IsRelicDraftPending, "前提: 99 階なら報酬が出る");
+
+            _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 100);
+            ClearFloorNow();
+            Assert.IsFalse(_game.IsRelicDraftPending, "次の階が無いので、レリックは選ばせない");
+            Assert.IsFalse(_game.IsRouteChoicePending);
         }
 
         // MARK: - タイミング判定 (Swift 97b9aa4: 選び直しでは判定しない)

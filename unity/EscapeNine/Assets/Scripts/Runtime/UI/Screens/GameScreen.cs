@@ -143,6 +143,10 @@ namespace EscapeNine.Runtime.UI
         /// _relicDraftScreenOpen と同様に「スタート」を押すまで実際の表示はしない。</summary>
         private bool _routeChoiceScreenOpen;
 
+        /// <summary>自動で開いた選択画面が、入力を受け付け始める時刻 (Time.unscaledTime)。</summary>
+        private float _choiceBlockedUntil;
+        private const float AutoOpenedChoiceGuardSeconds = 0.4f;
+
         // ---- Phase 5c: レリック解放時の一度きりの説明オーバーレイ (RELIC_COHERENCE_AUDIT.md §4) ----
         // Swift正本には対応なし。RouteChoice/RelicDraft と同じ「画面内オーバーレイ」方式。
         // PlayerState.HasSeenRelicIntro が false の間だけ、最初のレリックドラフトの直前に一度だけ挟む。
@@ -159,7 +163,7 @@ namespace EscapeNine.Runtime.UI
 
         private GameObject _countdownOverlay;
         private Image _countdownBg;
-        private Color _countdownBgBaseColor; // Flash 中断残留の復帰用基準色 (レビュー G2)
+        private Color _countdownBgBaseColor; // カウント中の暗幕の色
         private TextMeshProUGUI _countdownLabel;
 
         private GameObject _gameOverOverlay;
@@ -785,6 +789,7 @@ namespace EscapeNine.Runtime.UI
         {
             var overlay = UIFactory.Panel(transform, "BossOverlay", new Color(1f, 0f, 0f, 0.15f));
             _bossOverlay = overlay.gameObject;
+            overlay.GetComponent<Image>().raycastTarget = false; // 2 秒の表示が 1 拍の開始カウントより長いので、GO! のあとのタップを遮らない
 
             var title = UIFactory.Label(overlay, "Title", Loc.T("ボス出現！"), 100, Color.red,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -939,7 +944,7 @@ namespace EscapeNine.Runtime.UI
             {
                 // StartNewRun は Show(Game) より前に呼ばれるため、開始時の OnBossWarning /
                 // 初期カウントダウン表示はイベントでは受け取れない — ここで状態から補完する。
-                ShowCountdownValue(GameConfig.GameStartCountdownBeats);
+                ShowCountdownValue(game.StartCountdownRemaining);
                 if (game.Session != null && game.Session.IsBossFloor) ShowBossWarning();
             }
         }
@@ -1003,7 +1008,8 @@ namespace EscapeNine.Runtime.UI
             {
                 _relicDraftScreenOpen = false; // 新しい階層クリアサイクルは必ずFloorClear表示から始まる
                 _routeChoiceScreenOpen = false; // Phase 5c: 同上 (ルート選択も FloorClear から始まる)
-                ShowFloorClear(); // 「スタート」で AdvanceToNextFloor (自動遷移しないのが正本仕様)
+                ShowFloorClear(); // 「スタート」か 1.2 秒後に次へ
+                StartCoroutine(AutoAdvanceAfterDelay(App.I.Game.Session.CurrentFloor));
             }
             else if (result == TurnResult.Continued)
             {
@@ -1225,6 +1231,30 @@ namespace EscapeNine.Runtime.UI
         private void HandleFloorClearStart()
         {
             App.I.Audio.PlaySfx("button_tap"); // Swift: GameButton 内蔵の buttonTap
+            ProceedFromFloorClear();
+        }
+
+        /// <summary>
+        /// 階層クリアから 1.2 秒で、「スタート」を押したのと同じ流れへ自動で進む (Swift 97b9aa4: floorClearAutoAdvanceSeconds)。
+        /// ルート選択・レリック選択 (Unity 独自) は画面を開くところまで。選ぶのは自動にしない。
+        /// ボタンで先に進んだ・もう選択画面を開いている・ホームへ戻ったときは何もしない。
+        /// </summary>
+        private IEnumerator AutoAdvanceAfterDelay(int clearedFloor)
+        {
+            yield return new WaitForSeconds((float)GameConfig.FloorClearAutoAdvanceSeconds);
+            if (!App.I.Game.IsFloorClearPendingFor(clearedFloor)) yield break;
+            if (_routeChoiceScreenOpen || _relicDraftScreenOpen) yield break;
+            _choiceBlockedUntil = Time.unscaledTime + AutoOpenedChoiceGuardSeconds;
+            ProceedFromFloorClear();
+        }
+
+        /// <summary>自動で開いた選択画面が、まだ入力を受け付けない間か。「スタート」を押そうとした指が、
+        /// 同じ場所に開いたカードを選んでしまうのを防ぐ (選択画面は Unity 独自なので Swift に対応なし)。</summary>
+        private bool IsChoiceBlocked => Time.unscaledTime < _choiceBlockedUntil;
+
+        /// <summary>階層クリアの次へ: ルート選択 → レリック選択 → 次の階 のうち、今出すものへ進む。</summary>
+        private void ProceedFromFloorClear()
+        {
             var game = App.I.Game;
 
             // Phase 5c: ルート選択提示中 (§4: 階層クリア確定と同時に pending) なら、まずルート選択へ。
@@ -1260,6 +1290,7 @@ namespace EscapeNine.Runtime.UI
         {
             var game = App.I.Game;
             if (!game.IsRouteChoicePending) return; // 二重タップ等の防御
+            if (IsChoiceBlocked) return;
 
             App.I.Audio.PlaySfx("button_tap");
             game.ChooseRoute(choice); // IsRouteChoicePending=false + (Abyss なら) ドラフト候補生成
@@ -1301,6 +1332,7 @@ namespace EscapeNine.Runtime.UI
             var game = App.I.Game;
             var candidates = game.CurrentDraftCandidates;
             if (index < 0 || index >= candidates.Count) return; // プール枯渇で候補3枚未満の空きスロット対策
+            if (IsChoiceBlocked) return;
 
             App.I.Audio.PlaySfx("button_tap");
             string relicId = candidates[index].Id;
@@ -1317,6 +1349,7 @@ namespace EscapeNine.Runtime.UI
         /// </summary>
         private void HandleRelicIntroAcknowledged()
         {
+            if (IsChoiceBlocked) return;
             App.I.Audio.PlaySfx("button_tap");
             App.I.Player.HasSeenRelicIntro = true;
             App.I.Player.Save();
@@ -1394,6 +1427,7 @@ namespace EscapeNine.Runtime.UI
             _countdownLabel.text = value.ToString();
             _countdownLabel.fontSize = 280;
             _countdownLabel.color = UITheme.Available; // Swift: カウント数字は available (金)
+            SetCountdownCurtain(true);
             _countdownOverlay.SetActive(true);
             FxKit.PunchScale(this, (RectTransform)_countdownLabel.transform); // 担当A juice
         }
@@ -1403,14 +1437,21 @@ namespace EscapeNine.Runtime.UI
             _countdownLabel.text = "GO!";
             _countdownLabel.fontSize = 240;
             _countdownLabel.color = UITheme.Success; // Swift: GO! は success (緑)
+            SetCountdownCurtain(false); // 背景の緑の明滅は、盤面を隠して最初の 1 手の邪魔になるのでやめた
             _countdownOverlay.SetActive(true);
 
-            // 担当A juice: GO! の強調パンチ + 背景の一瞬の明滅
+            // 担当A juice: GO! の強調パンチ
             FxKit.PunchScale(this, (RectTransform)_countdownLabel.transform, 0.3f, 0.3f);
-            FxKit.Flash(this, _countdownBg, UITheme.WithAlpha(UITheme.Success, 0.85f), 0.35f);
 
             if (_goHideRoutine != null) StopCoroutine(_goHideRoutine);
             _goHideRoutine = StartCoroutine(HideCountdownAfterGo());
+        }
+
+        /// <summary>カウント中だけ暗くしてタップを止める。GO! の間は盤面が見えて触れるようにする (Swift: 暗幕の opacity と allowsHitTesting)。</summary>
+        private void SetCountdownCurtain(bool active)
+        {
+            _countdownBg.color = active ? _countdownBgBaseColor : Color.clear;
+            _countdownBg.raycastTarget = active;
         }
 
         private IEnumerator HideCountdownAfterGo()
@@ -1425,7 +1466,9 @@ namespace EscapeNine.Runtime.UI
             var session = App.I.Game.Session;
             if (session == null) return;
             _floorClearFloorLabel.text = Loc.F("%lld階層", session.CurrentFloor);
-            _floorClearNextLabel.text = Loc.F("次: %lld階層", session.CurrentFloor + 1);
+            _floorClearNextLabel.text = session.CurrentFloor < GameConfig.MaxFloors
+                ? Loc.F("次: %lld階層", session.CurrentFloor + 1)
+                : ""; // 最終階の次は無い
 
             // RefreshAll は IsFloorClearPending の間 (次階層へ進むまで) 毎拍このメソッドを呼び直す。
             // 演出は「非表示 → 表示」に切り替わった瞬間だけ鳴らす (担当A juice)。
@@ -1695,7 +1738,7 @@ namespace EscapeNine.Runtime.UI
             // 全ての演出対象を基準値へ強制復帰する。
             if (_board != null) _board.ResetFxState();
             if (_countdownLabel != null) _countdownLabel.transform.localScale = Vector3.one;
-            if (_countdownBg != null) _countdownBg.color = _countdownBgBaseColor;
+            if (_countdownBg != null) SetCountdownCurtain(true);
             if (_comboLabel != null) _comboLabel.transform.localScale = Vector3.one;
             if (_floorClearNextLabel != null) _floorClearNextLabel.transform.localScale = Vector3.one;
         }

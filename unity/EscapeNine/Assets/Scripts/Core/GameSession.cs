@@ -455,7 +455,7 @@ namespace EscapeNine.Core
         /// <summary>
         /// 鬼の目線 (次に動く向き)。動かないとき・霧で鬼が見えないとき・プレイ中でないときは null。Swift: enemyGaze。
         /// Swift の !showGameOverOverlay は、捕まった時点で Status が Lose になるので Status の判定で落ちる。
-        /// 階層クリア後 (次の階の配置前) は次の一手が無いので出さない (Unity 独自。Swift は自動で次の階へ進む)。
+        /// 階層クリア後 (次の階の配置前) は次の一手が無いので出さない (Unity 独自)。
         /// </summary>
         public GazeDirection? EnemyGaze
         {

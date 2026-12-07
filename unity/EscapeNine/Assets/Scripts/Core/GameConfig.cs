@@ -86,6 +86,10 @@ namespace EscapeNine.Core
 
         /// <summary>この階までは「時間切れ = その場で足踏み」。鬼は動くので、捕まれば負け。Swift: Constants.noTimeoutFloorLimit (97b9aa4)</summary>
         public const int NoTimeoutFloorLimit = 3;
+        /// <summary>次の階へ進んだときの開始カウント (ランの最初の階は GameStartCountdownBeats)。Swift: Constants.floorTransitionCountdownBeats</summary>
+        public const int FloorTransitionCountdownBeats = 1;
+        /// <summary>階層クリアの表示から次の階へ自動で進むまでの秒数。Swift: Constants.floorClearAutoAdvanceSeconds</summary>
+        public const double FloorClearAutoAdvanceSeconds = 1.2;
 
         // Countdown Audio
         public const double CountdownLowFrequency = 440.0;

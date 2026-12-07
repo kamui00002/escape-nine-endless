@@ -9,7 +9,7 @@
 //   selectMove(to:)          → RequestMove
 //   activateSkill()/bindEnemy() → ActivateSkill / TapEnemy
 //   onTurnDeadline()         → HandleBeat → ResolveTurnNow (実体は GameSession.ResolveTurn)
-//   nextFloor()              → AdvanceToNextFloor (階層クリア画面の「スタート」ボタンから呼ぶ)
+//   nextFloor()              → AdvanceToNextFloor (階層クリア画面の「スタート」ボタン・1.2 秒後の自動から呼ぶ)
 //   endGame(result:)         → EndGame
 //   pauseGame()/resumeGame()/resetGame() → PauseGame / ResumeGame / QuitToHome
 //
@@ -71,6 +71,14 @@ namespace EscapeNine.Runtime
 
         /// <summary>階層クリア表示中 (AdvanceToNextFloor 待ち)。Swift: showFloorClear</summary>
         public bool IsFloorClearPending { get; private set; }
+
+        /// <summary>開始カウントの残り (ランの最初は 3→2→1、次の階からは 1)。画面があとから接続したときの最初の表示に使う。Swift: gameStartCountdown</summary>
+        public int StartCountdownRemaining => _startCountdownRemaining;
+
+        /// <summary>その階のクリア表示がまだ出ているか。自動で次へ進む前に確かめる
+        /// (Swift: showFloorClear &amp;&amp; currentFloor == clearedFloor &amp;&amp; gameStatus == .playing)。</summary>
+        public bool IsFloorClearPendingFor(int clearedFloor) =>
+            IsFloorClearPending && Session != null && Session.CurrentFloor == clearedFloor && Session.Status == GameStatus.Playing;
 
         // ---- Phase 5a: レリックドラフト (docs/unity-phase5-roguelike-design.md §2.1/§6.3) ----
         // Swift正本には存在しない (Unity固有の追加機能)。IsFloorClearPending と同じ「ゲート」の
@@ -166,7 +174,7 @@ namespace EscapeNine.Runtime
         private bool _resultPersisted;                              // このランのスコア送信/自己ベスト更新が済んだか (二重送信防止)
         private bool _glowAwarded;                                  // このランの残光付与が済んだか (通貨二重付与防止、EndGame が万一二重呼び出しされた場合の保険)
         private int _turnBeats = GameConfig.TurnCountdownBeats;     // 1 ターンの拍数 (デバッグで可変)
-        // 再開/スキップ開始の直後に発火する「拍0」を1回だけ吸収するフラグ。Conductor.StartSong は
+        // 開始/再開の直後に発火する「拍0」を1回だけ吸収するフラグ。Conductor.StartSong は
         // _dspSongStart = dspTime + 0.1s で拍0を約0.1秒後に発火させるため、これを吸収しないと再開直後に
         // TurnCountdown が即減り、現ターンの可動窓が不当に削られる (最悪、再開直後に即時間切れ死)。
         // Swift の BeatEngine.resume は lastBeatTime をリセットし最初の減算を丸1拍後にする — それに揃える。
@@ -198,7 +206,6 @@ namespace EscapeNine.Runtime
         private float _runStartRealtime;                            // Swift: gameStartTime
         private float _floorStartRealtime;                          // Swift: floorStartTime (Phase 3 の計装用)
         private const float GameOverOverlaySeconds = 1.5f;          // Swift: asyncAfter(.now() + 1.5)
-        private const float GameStartGoDisplaySeconds = 0.5f;       // Swift: asyncAfter(.now() + 0.5) — GO! 表示 & 入力ブロック猶予
         // Swift: AchievementManager.achievementsKey。internal: AchievementScreen (Phase 2.5, 実績一覧画面) が
         // 同一書式 (enum 名 CSV) で読むために同アセンブリ内へ公開する (定数複製禁止のため widen のみ)。
         internal const string UnlockedAchievementsKey = "unlockedAchievements";
@@ -348,7 +355,7 @@ namespace EscapeNine.Runtime
                 _audio.PlaySfx("sfx_boss");
             }
 
-            BeginStartCountdown(bpm, skipCountdown);
+            BeginStartCountdown(bpm, skipCountdown, GameConfig.GameStartCountdownBeats);
 
             _analytics.LogGameStarted(Session.CurrentFloor, Session.DailyChallengeMode,
                 Session.CurrentCharacter.Type.RawValue());
@@ -411,8 +418,7 @@ namespace EscapeNine.Runtime
         /// </summary>
         public MoveRequestResult RequestMove(int position)
         {
-            if (_phase != Phase.Playing) return MoveRequestResult.Ignored;
-            if (IsGameStartCountdownActive) return MoveRequestResult.Ignored; // Swift: selectMove の guard (GameViewModel.swift:577)。GO! 後 0.5 秒は入力を無視
+            if (_phase != Phase.Playing) return MoveRequestResult.Ignored; // 開始カウント中は StartCountdown なのでここで落ちる
             if (Session == null || Session.Status != GameStatus.Playing) return MoveRequestResult.Ignored;
 
             bool isFirstSelectionThisTurn = Session.PendingPlayerMove == null;
@@ -522,6 +528,7 @@ namespace EscapeNine.Runtime
         private void OfferRelicDraft(bool guaranteeRarePlus)
         {
             if (Session.DailyChallengeMode) return; // 二重防御 (呼び出し側でも判定済み)
+            if (Session.CurrentFloor >= GameConfig.MaxFloors) return; // 最終階のあとは次の階が無く、選んでも使えない
             // 上限判定はドラフト取得数のみ (スターターパークは枠を消費しない §3.2)。ここは従来通り
             // 「直前にクリアした階層」(Session.CurrentFloor) を渡す — RelicConfig.ShouldOfferDraft の
             // clearedFloor 契約と一致させる (RELIC_COHERENCE_AUDIT.md §4 は floor 引数の基準を混同しない
@@ -644,8 +651,8 @@ namespace EscapeNine.Runtime
         }
 
         /// <summary>
-        /// 階層クリア画面の「スタート」ボタンから呼ぶ (Swift: GameView の floorClearOverlay →
-        /// viewModel.nextFloor()。自動遷移ではなくユーザー操作起点なのが正本仕様)。
+        /// 次の階へ進む。階層クリア画面の「スタート」ボタンか、1.2 秒後の自動 (GameScreen) から呼ぶ
+        /// (Swift: viewModel.nextFloor()。97b9aa4 で自動でも進むようになった)。二重に呼ばれても 1 階しか進まない。
         /// </summary>
         public void AdvanceToNextFloor()
         {
@@ -695,7 +702,7 @@ namespace EscapeNine.Runtime
                 _audio.PlaySfx("sfx_boss");
             }
 
-            BeginStartCountdown(bpm, skipCountdown);
+            BeginStartCountdown(bpm, skipCountdown, GameConfig.FloorTransitionCountdownBeats);
             OnStateChanged?.Invoke();
         }
 
@@ -786,7 +793,7 @@ namespace EscapeNine.Runtime
         /// Conductor (拍クロック) は GO! に到達するまで起動しない (Swift が BGM を completion 後に
         /// 鳴らし始めるのと同じ順序、RunStartCountdown 参照)。
         /// </summary>
-        private void BeginStartCountdown(double bpm, bool skipCountdown)
+        private void BeginStartCountdown(double bpm, bool skipCountdown, int beats)
         {
             if (_startCountdownCoroutine != null)
             {
@@ -796,21 +803,21 @@ namespace EscapeNine.Runtime
 
             _startCountdownBpm = bpm;
             TurnCountdown = EffectiveTurnBeats; // Swift: resetTurnCountdown() + Phase 5b #16 刻の猶予
-            _suppressNextBeatDecrement = false; // 通常開始は IsGameStartCountdownActive 側で吸収するため不要
+            // Conductor は開始の約 0.1 秒後に拍 0 を出す。それを数えず、最初の減算を丸 1 拍後にする (Swift の BeatEngine の最初の拍は 1 拍後)
+            _suppressNextBeatDecrement = true;
 
             if (skipCountdown)
             {
                 // Swift: startGameStartCountdown の #if DEBUG 早期 return (completion() を同期的に呼ぶ)
                 IsGameStartCountdownActive = false;
                 _phase = Phase.Playing;
-                _suppressNextBeatDecrement = true; // スキップ開始は入力ブロック窓が無いので拍0を吸収して初回ターンを丸1拍に
                 _conductor.ChangeBPM(bpm);
                 OnGameStarted?.Invoke();
                 RaiseBossPatternIfChanged(); // Phase 5c: ボス階なら最初のパターンをテレグラフ通知
                 return;
             }
 
-            _startCountdownRemaining = GameConfig.GameStartCountdownBeats;
+            _startCountdownRemaining = beats;
             IsGameStartCountdownActive = true;
             _phase = Phase.StartCountdown;
             _startCountdownCoroutine = StartCoroutine(RunStartCountdown());
@@ -830,25 +837,17 @@ namespace EscapeNine.Runtime
                 _startCountdownRemaining--;
             }
 
-            // GO! → プレイ開始。拍クロックはここで初めて起動する (Swift: completion() 内の startBGM(bpm:))。
-            OnCountdownTick?.Invoke(0);
+            // GO! → プレイ開始。カウントの終わりと同時に入力を受け付ける (GO! の 0.5 秒は画面の表示だけ。Swift 97b9aa4)。
+            // 拍クロックはここで初めて起動する (Swift: completion() 内の startBGM(bpm:))。
+            IsGameStartCountdownActive = false;
             _phase = Phase.Playing;
+            OnCountdownTick?.Invoke(0);
             TurnCountdown = EffectiveTurnBeats; // Phase 5b #16 刻の猶予
             _conductor.ChangeBPM(_startCountdownBpm);
             OnGameStarted?.Invoke();
             RaiseBossPatternIfChanged(); // Phase 5c: ボス階なら最初のパターンをテレグラフ通知
             _startCountdownCoroutine = null;
 
-            // Swift: GO! 表示を 0.5 秒後に消す。その間 isGameStartCountdownActive は true のままで
-            // selectMove (RequestMove) をブロックする (GameViewModel.swift:392-396, 577)。
-            StartCoroutine(ClearGameStartCountdownAfterDelay());
-            OnStateChanged?.Invoke();
-        }
-
-        private IEnumerator ClearGameStartCountdownAfterDelay()
-        {
-            yield return new WaitForSeconds(GameStartGoDisplaySeconds);
-            IsGameStartCountdownActive = false;
             OnStateChanged?.Invoke();
         }
 
@@ -875,14 +874,7 @@ namespace EscapeNine.Runtime
             switch (_phase)
             {
                 case Phase.Playing:
-                    // GO! 直後の入力ブロック中 (IsGameStartCountdownActive = GameStartGoDisplaySeconds 0.5秒) は
-                    // プレイヤーがまだ動けない (RequestMove がブロックされる) ため、ターンカウントダウンを進めない。
-                    // これを入れないと GO! 直後の 1〜2 拍がブロック中に消費され、最初のターンの「実際に動ける窓」が
-                    // 削られる (2026-07-08 iOS実機ログで確定: floor1/BPM70 でも可動窓が約1.3秒しかなく時間切れ)。
-                    // 入力解除後は通常どおり毎拍 1 減算 = 最初のターンも他ターンと同じ full 3 拍 (floor1 で約2.5秒) になる。
-                    if (IsGameStartCountdownActive) break;
-
-                    // 再開/スキップ開始の直後に発火する拍0を1回だけ吸収 (最初の減算を丸1拍後にする)。
+                    // 開始/再開の直後に発火する拍0を1回だけ吸収 (最初の減算を丸1拍後にする)。
                     if (_suppressNextBeatDecrement) { _suppressNextBeatDecrement = false; break; }
 
                     // Swift: onBeat() — turnCountdown を減らし、0 でアクセント音 + 締切処理
