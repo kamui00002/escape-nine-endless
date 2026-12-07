@@ -584,7 +584,7 @@ namespace EscapeNine.Runtime.UI
             }
             if (_dailySubLabel != null)
             {
-                _dailySubLabel.text = completed ? Loc.T("本日クリア済み") : Loc.T("毎日新しい挑戦");
+                _dailySubLabel.text = completed ? Loc.T("本日挑戦済み") : Loc.T("毎日新しい挑戦");
             }
             if (_dailyNewBadge != null)
             {

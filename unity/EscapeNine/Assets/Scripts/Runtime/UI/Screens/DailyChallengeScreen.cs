@@ -1,6 +1,6 @@
 // DailyChallengeScreen.cs
 // Swift 正本: Views/DailyChallenge/DailyChallengeView.swift
-//   - 本日の日付・条件一覧・クリア済みバッジ・チャレンジ開始 (pendingChallenge セット→Game 画面へ) を移植。
+//   - 本日の日付・条件一覧・挑戦済みバッジ・チャレンジ開始 (pendingChallenge セット→Game 画面へ) を移植。
 //   - Swift の `.alert("本日は挑戦済みです")` は Unity 側にネイティブアラートが無いため、
 //     HomeScreen / ResultScreen と同型のトーストへ簡略化 (Phase 4 でダイアログ化を検討)。
 //
@@ -195,7 +195,7 @@ namespace EscapeNine.Runtime.UI
             if (completed)
             {
                 int floor = challenge.AchievedFloor ?? 0;
-                _completedFloorLabel.text = Loc.F("クリア済み (到達: %lld階)", floor);
+                _completedFloorLabel.text = Loc.F("挑戦済み (到達: %lld階)", floor);
             }
 
             for (int i = 0; i < MaxConditionRows; i++)
