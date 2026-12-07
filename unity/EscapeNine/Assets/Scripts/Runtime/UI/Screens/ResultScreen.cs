@@ -38,6 +38,7 @@ namespace EscapeNine.Runtime.UI
             public int Floor;               // 到達階層 (勝利時は Swift quirk 踏襲で 101)
             public bool IsVictory;
             public DefeatReason? Reason;    // 敗北時のみ
+            public bool IsDaily;            // デイリーのラン (自己ベスト・次の目標を出さない)
             public bool IsNewBest;          // Swift: isPersonalBest = floor > previousBest
             public int PreviousBest;        // 「ベスト: N階」・次の目標の表示用 (永続化前の最高記録)
             public double ElapsedSeconds;   // 挑戦時間
@@ -48,9 +49,8 @@ namespace EscapeNine.Runtime.UI
 
         private ResultData _data;
 
-        // MARK: - リトライ条件 (Swift: onPlayAgain は GameView が「同キャラ・同難易度」で再スタート)
-        private CharacterType _retryCharacter = CharacterType.Hero;
-        private AILevel _retryLevel = AILevel.Easy;
+        /// <summary>負けた盤面に出すキャラ (終わったランで使ったキャラ。「もう一回」のキャラは GameController.RetryRun が決める)</summary>
+        private CharacterType _boardCharacter = CharacterType.Hero;
 
         // MARK: - 動的 UI 参照 (OnShow のたびに書き換える)
         private TextMeshProUGUI _titleLabel;
@@ -427,7 +427,8 @@ namespace EscapeNine.Runtime.UI
                 d.EnemyPosition = p.EnemyPosition;
                 d.Snapshot = p.DefeatSnapshot;
                 d.PreviousBest = p.PreviousBest;
-                d.IsNewBest = d.Floor > d.PreviousBest; // Swift: isPersonalBest
+                d.IsDaily = p.IsDaily;
+                d.IsNewBest = p.IsNewBest;
             }
             else
             {
@@ -456,15 +457,14 @@ namespace EscapeNine.Runtime.UI
                     d.IsNewBest = d.Floor >= stored && d.Floor > 0;
                     if (d.IsNewBest) d.PreviousBest = 0;
                 }
+
+                d.IsDaily = game != null && game.IsDailyRun;
+                if (d.IsDaily) d.IsNewBest = false;
             }
 
-            // リトライ条件 (と盤面に出すキャラ): 終わったランの Session が正 (Swift: GameView が同条件で再スタート)。
-            // デイリーのキャラ縛りでは PlayerState の選択キャラと違うことがあるので、Session を先に見る。
-            // Session が無い場合は PlayerState の選択値 (Result 画面上で選択は変わらないため等価)。
-            _retryCharacter = (session != null) ? session.CurrentCharacter.Type
+            // 盤面に出すキャラ: デイリーのキャラ縛りでは PlayerState の選択キャラと違うことがあるので、終わったランの Session を先に見る。
+            _boardCharacter = (session != null) ? session.CurrentCharacter.Type
                             : (player != null) ? player.SelectedCharacter : CharacterType.Hero;
-            _retryLevel = (session != null) ? session.SelectedAILevel
-                        : (player != null) ? player.SelectedAILevel : AILevel.Easy;
 
             return d;
         }
@@ -482,7 +482,8 @@ namespace EscapeNine.Runtime.UI
 
             // 自己ベスト演出 (Swift: personalBestSection。バッジと「ベスト: N階」は排他)
             _bestBadge.gameObject.SetActive(_data.IsNewBest);
-            bool showPrevBest = !_data.IsNewBest && _data.PreviousBest > 0;
+            // デイリーの階は普通の記録と比べられないので、「ベスト: N階」と次の目標も出さない
+            bool showPrevBest = !_data.IsDaily && !_data.IsNewBest && _data.PreviousBest > 0;
             _bestCaptionLabel.gameObject.SetActive(showPrevBest);
             if (showPrevBest)
             {
@@ -518,7 +519,7 @@ namespace EscapeNine.Runtime.UI
                 _elapsedLabel.text = Loc.F("今回の挑戦時間: %lld秒", seconds);
             }
 
-            string goal = ResultGoal.NextGoalText(_data.Floor, _data.PreviousBest);
+            string goal = _data.IsDaily ? null : ResultGoal.NextGoalText(_data.Floor, _data.PreviousBest);
             bool showGoal = goal != null;
             if (showGoal) _goalLabel.text = goal;
 
@@ -550,7 +551,7 @@ namespace EscapeNine.Runtime.UI
         private void RenderDefeatBoard()
         {
             bool caught = _data.Reason == DefeatReason.CaughtByEnemy;
-            string playerSprite = Character.GetCharacter(_retryCharacter).SpriteName;
+            string playerSprite = Character.GetCharacter(_boardCharacter).SpriteName;
             string enemySprite = Floor.GetEnemySprite(_data.Floor);
 
             Sprite origin = UIFactory.LoadSprite(UIFactory.ResolveFaceSpriteName(playerSprite, FaceExpression.Normal));
@@ -723,15 +724,14 @@ namespace EscapeNine.Runtime.UI
             // App.I.Ads が未生成 (テスト等) の場合は広告を挟まず直接リトライする。
             System.Action continueRetry = () =>
             {
-                // 同条件 (同キャラ・同難易度) で 1 階から即再スタート → Game 画面へ。
+                // 選んでいるキャラと難易度で 1 階から即再スタート → Game 画面へ (デイリーのあとも普通のラン)。
                 // GameScreen の契約 (GameScreen.cs 冒頭コメント):
                 //   「HomeScreen / ResultScreen は StartNewRun() 済みで Show(Game) してくる (payload=null)」
                 // → GameScreen はラン進行中 (Status==Playing) を検知し、プレゲームオーバーレイを
                 //   出さず即 HUD に接続する。HomeScreen と同じ「StartNewRun → Show(Game)」順。
                 // 注意: ここで GameStartRequest(AutoStart=true) を渡してはいけない —
-                //   GameScreen.BeginRun がもう一度 StartNewRun してしまい (二重開始)、
-                //   リトライ条件が PlayerState 由来の値で上書きされるため。
-                App.I.Game.StartNewRun(_retryCharacter, _retryLevel, 1);
+                //   GameScreen.BeginRun がもう一度 StartNewRun してしまうため (二重開始)。
+                App.I.Game.RetryRun();
                 App.I.Router.Show(ScreenId.Game);
             };
 

@@ -137,6 +137,10 @@ namespace EscapeNine.Runtime
         /// </summary>
         public IReadOnlyList<Achievement> LastUnlockedAchievements { get; private set; } = Array.Empty<Achievement>();
 
+        /// <summary>今のラン (終わったあとはそのラン) がデイリーか。次のランを始めるまで変わらない。
+        /// Session.DailyChallengeMode は終わると false に戻るので、保存やリザルトの判定にはこちらを使う。Swift: lastRunWasDaily</summary>
+        public bool IsDailyRun { get; private set; }
+
         // MARK: - 依存 (App が Configure で注入)
         private Conductor _conductor;
         private AudioDirector _audio;
@@ -275,6 +279,7 @@ namespace EscapeNine.Runtime
                 Session.DailyChallengeMode = true;
                 Session.DailyChallengeConditions = pending.Conditions;
             }
+            IsDailyRun = Session.DailyChallengeMode;
 
             // Phase 5a: レリック状態は完全にラン限り。前ランの所持レリック/ドラフトサービスを
             // 持ち越さない (§9未決事項1: 永続要素はスターターパークのみ、5aはスコープ外)。
@@ -340,6 +345,16 @@ namespace EscapeNine.Runtime
             _analytics.LogGameStarted(Session.CurrentFloor, Session.DailyChallengeMode,
                 Session.CurrentCharacter.Type.RawValue());
             OnStateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// リザルトの「もう一回」。持ち主が選んでいるキャラと難易度で、1 階から普通のランを始める。
+        /// Swift: GameView の onPlayAgain → startGame(aiLevel: selectedAILevel) (キャラは PlayerViewModel の選択)。
+        /// 終わったランの Session から引き継がない: デイリーで貸した未購入のキャラや、強制された難易度が普通のランに漏れるため。
+        /// </summary>
+        public void RetryRun()
+        {
+            StartNewRun(_player.SelectedCharacter, _player.SelectedAILevel);
         }
 
         /// <summary>
@@ -1044,8 +1059,9 @@ namespace EscapeNine.Runtime
         }
 
         /// <summary>
-        /// スコア送信 (RankingStore) + 自己ベスト更新 (PlayerState) の永続化のみを行う。
-        /// Swift: endGame(result:) の該当箇所 (RankingService.submitScore + updateHighestFloor)。
+        /// ランの結果の永続化のみを行う。普通のランはスコア送信 (RankingStore・世界ランキング) + 自己ベスト更新 (PlayerState)、
+        /// デイリーは「本日は挑戦済み」の記録だけ。
+        /// Swift: endGame(result:) の該当箇所 (markCompleted / RankingService.submitScore / updateHighestFloor)。
         /// 敗北は HandleDefeat から即時に呼ばれ、勝利は EndGame から直接呼ばれる。
         /// 1 ラン 1 回のみ実行 (二重送信防止、_resultPersisted は StartNewRun でリセット)。
         /// </summary>
@@ -1055,6 +1071,15 @@ namespace EscapeNine.Runtime
             _resultPersisted = true;
 
             int floor = Session.CurrentFloor;
+
+            // デイリーは 1 回挑戦したら完了 (勝敗は問わない)。途中の階 (5〜40 階) から始まることがあるので、
+            // 普通の記録 (手元と世界のランキング・自己ベスト・盗賊の解放) には入れない。Swift: 97b9aa4 の `!wasDaily`
+            if (IsDailyRun)
+            {
+                _dailyChallenge?.MarkCompleted(floor);
+                return;
+            }
+
             string characterId = Session.CurrentCharacter.Type.RawValue();
             _ranking.SubmitScore(floor, characterId);
 
@@ -1104,18 +1129,9 @@ namespace EscapeNine.Runtime
                 _audio.PlayResultBgm(won: false);
             }
 
-            // デイリーチャレンジ完了記録 (勝利時のみ)。Swift: endGame(result:) の
-            // `if result == .win && dailyChallengeMode { DailyChallengeService.shared.markCompleted(...) }`
-            // 残光 (メタ進行通貨) の算出にも使うため、フラグリセット前に判定結果を控えておく。
-            bool wasDaily = Session.DailyChallengeMode; // 実績の判定 (5) で使う。勝利時は下で false に戻るので先に控える
-            bool dailyChallengeCompletedThisRun = won && Session.DailyChallengeMode;
-            if (dailyChallengeCompletedThisRun)
-            {
-                _dailyChallenge?.MarkCompleted(Session.CurrentFloor);
-                Session.DailyChallengeMode = false; // Swift: dailyChallengeMode = false
-            }
+            Session.DailyChallengeMode = false; // Swift: dailyChallengeMode = false。以後の判定は IsDailyRun を使う
 
-            // 4) スコア送信 + 自己ベスト更新 (敗北は HandleDefeat で即時実行済み。
+            // 4) 記録の保存: スコア送信 + 自己ベスト更新、デイリーは完了の記録 (敗北は HandleDefeat で即時実行済み。
             //    PersistRunResult 内の _resultPersisted ガードにより二重送信はしない)
             PersistRunResult();
 
@@ -1127,7 +1143,8 @@ namespace EscapeNine.Runtime
             if (!_glowAwarded)
             {
                 _glowAwarded = true;
-                int glowEarned = MetaProgressionCalculator.CalculateGlow(Session.CurrentFloor, won, dailyChallengeCompletedThisRun);
+                int glowEarned = MetaProgressionCalculator.CalculateGlow(Session.CurrentFloor, won,
+                    dailyChallengeCompleted: won && IsDailyRun); // デイリーの上乗せは勝ったときだけ (負けて完了しても付けない)
                 _player.AddMetaCurrency(glowEarned);
             }
 
@@ -1138,7 +1155,7 @@ namespace EscapeNine.Runtime
             //    デイリーのリザルトに前のランのポップアップは出ない。
             //    スキルは 10 階ごとに回数が戻るので SkillUsageCount でなくラン通しの SkillUsedThisRun を渡す。
             //    新規解除は LastUnlockedAchievements に控え、ResultScreen がポップアップ演出を出す (Phase 2.5)。
-            if (!wasDaily)
+            if (!IsDailyRun)
             {
                 double currentBPM = Floor.CalculateBPM(Session.CurrentFloor);
                 var unlocked = AchievementChecker.CheckAchievements(Session.CurrentFloor, Session.SkillUsedThisRun, currentBPM, gameWon: won);

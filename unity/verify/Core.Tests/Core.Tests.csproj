@@ -22,7 +22,7 @@
          Unity Editor 専用テストのため headless からは除外する (本 csproj は Core しかコンパイル
          しないため原理的にコンパイル不能。Unity Test Runner 側では従来どおり実行される)。 -->
     <Compile Include="../../EscapeNine/Assets/Tests/EditMode/**/*.cs"
-             Exclude="../../EscapeNine/Assets/Tests/EditMode/PlayerStateTests.cs;../../EscapeNine/Assets/Tests/EditMode/RankingStoreTests.cs;../../EscapeNine/Assets/Tests/EditMode/PurchaseMessagesTests.cs" />
+             Exclude="../../EscapeNine/Assets/Tests/EditMode/PlayerStateTests.cs;../../EscapeNine/Assets/Tests/EditMode/RankingStoreTests.cs;../../EscapeNine/Assets/Tests/EditMode/PurchaseMessagesTests.cs;../../EscapeNine/Assets/Tests/EditMode/GameControllerRunTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

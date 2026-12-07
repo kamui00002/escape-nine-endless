@@ -1943,6 +1943,7 @@ namespace EscapeNine.Runtime.UI
                 EnemyPosition = session.EnemyPosition,
                 // 未取得 (-1) は Swift の previousBest 既定値 0 (= 新記録扱いの安全側) に倒す
                 PreviousBest = _bestBeforeRun >= 0 ? _bestBeforeRun : 0,
+                IsDaily = game.IsDailyRun,
             };
         }
     }

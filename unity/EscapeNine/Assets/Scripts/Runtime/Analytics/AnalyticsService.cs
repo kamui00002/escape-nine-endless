@@ -169,6 +169,9 @@ namespace EscapeNine.Runtime.Analytics
 
         private void Log(string eventName, Dictionary<string, object> properties = null)
         {
+            // Edit モード (EditMode テスト) では送らない。コルーチンは最初の yield まで進むので、
+            // 止めないとテストを流すたびに本番の PostHog へ偽のイベントが飛ぶ。
+            if (!Application.isPlaying) return;
             StartCoroutine(SendEvent(eventName, properties));
         }
 

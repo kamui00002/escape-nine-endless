@@ -58,5 +58,12 @@ namespace EscapeNine.Runtime.UI
         ///  新記録判定が常に false になる。GameScreen がラン開始時に確保した値を渡す)。
         /// </summary>
         public int PreviousBest;
+
+        /// <summary>デイリーのランか。デイリーの階は普通の記録に入れないので、自己ベストと次の目標を出さない
+        /// (Swift は出したまま。unity/PARITY_GAPS.md A 表)。</summary>
+        public bool IsDaily;
+
+        /// <summary>自己ベストを更新したか。Swift: isPersonalBest (デイリーを除くのは Unity だけ)</summary>
+        public bool IsNewBest => !IsDaily && Floor > PreviousBest;
     }
 }
