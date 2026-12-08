@@ -791,12 +791,20 @@ namespace EscapeNine.Runtime.UI
             _bossOverlay = overlay.gameObject;
             overlay.GetComponent<Image>().raycastTarget = false; // 2 秒の表示が 1 拍の開始カウントより長いので、GO! のあとのタップを遮らない
 
-            var title = UIFactory.Label(overlay, "Title", Loc.T("ボス出現！"), 100, Color.red,
-                TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place((RectTransform)title.transform, 0.5f, 0.58f, 0.9f, 0.08f);
+            // 文は開始カウントの数字・GO! (画面の 0.55 が中心) と同時に出るので、その上に置く。
+            // HUD のコンボ・ターン・スキルの 3 行 (セーフエリアの 0.636〜0.721) を暗い帯で覆い、
+            // 上の拍の輪と下の盤面は隠さない (GO! のあとは表示中でも動けるため)。
+            var safe = UIFactory.Panel(overlay, "SafeArea");
+            safe.gameObject.AddComponent<SafeAreaFitter>();
+            var band = UIFactory.ColorRect(safe, "Band", new Color(0.10f, 0f, 0f, 0.92f));
+            UIFactory.Place((RectTransform)band.transform, 0.5f, 0.678f, 1f, 0.088f);
 
-            _bossFloorLabel = UIFactory.Label(overlay, "FloorLabel", "", 56, UITheme.TextColor);
-            UIFactory.Place((RectTransform)_bossFloorLabel.transform, 0.5f, 0.50f, 0.8f, 0.045f);
+            var title = UIFactory.Label(band.transform, "Title", Loc.T("ボス出現！"), 92, Color.red,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Place((RectTransform)title.transform, 0.5f, 0.64f, 0.9f, 0.60f);
+
+            _bossFloorLabel = UIFactory.Label(band.transform, "FloorLabel", "", 44, UITheme.TextColor);
+            UIFactory.Place((RectTransform)_bossFloorLabel.transform, 0.5f, 0.19f, 0.8f, 0.30f);
 
             _bossOverlay.SetActive(false);
         }
