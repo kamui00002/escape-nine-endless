@@ -282,6 +282,10 @@ namespace EscapeNine.Runtime.UI
             _subtitleLabel = UIFactory.Label(card, "SubtitleLabel", "", 38,
                 UITheme.WithAlpha(UITheme.TextColor, 0.85f));
             UIFactory.Place((RectTransform)_subtitleLabel.transform, 0.5f, 0.22f, 0.92f, 0.40f);
+            // 枠は 2 行分。収まらない文 (4 ページ目のスキル一覧) だけ字を縮め、3 行目がカードの下線にかからないようにする。
+            _subtitleLabel.enableAutoSizing = true;
+            _subtitleLabel.fontSizeMax = 38;
+            _subtitleLabel.fontSizeMin = 28;
         }
 
         // MARK: - 盤面エリア
