@@ -22,6 +22,14 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(0.5, MusicTempo.PlaybackRate(GameConfig.BgmEarlyBaseBPM, 30.0));
         }
 
+        [TestCase(12.25, 2.0, 0.375)] // 1 秒に 2 拍。次の拍まで 0.75 拍
+        [TestCase(12.0, 2.0, 0.0)]    // ちょうど拍の頭
+        [TestCase(-0.5, 1.0, 0.5)]    // 曲の頭がまだ聞こえていない
+        public void SecondsToNextBeat_IsNeverInThePast(double beat, double beatsPerSecond, double expected)
+        {
+            Assert.AreEqual(expected, MusicTempo.SecondsToNextBeat(beat, beatsPerSecond), 1e-9);
+        }
+
         [Test]
         public void Rate_IsOneWithoutTempo()
         {

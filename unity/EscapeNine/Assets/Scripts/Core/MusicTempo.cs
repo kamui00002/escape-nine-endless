@@ -12,5 +12,11 @@ namespace EscapeNine.Core
             double rate = targetBpm.Value / songBpm.Value;
             return System.Math.Min(System.Math.Max(rate, GameConfig.BgmMinPlaybackRate), GameConfig.BgmMaxPlaybackRate);
         }
+
+        /// <summary>曲が次の拍の頭に来るまでの秒数 (0 以上 1 拍未満)。beatPosition は今聞こえている所 (拍の小数)。</summary>
+        public static double SecondsToNextBeat(double beatPosition, double beatsPerSecond)
+        {
+            return (System.Math.Ceiling(beatPosition) - beatPosition) / beatsPerSecond;
+        }
     }
 }

@@ -55,11 +55,12 @@ namespace EscapeNine.Runtime
         }
 
         /// <summary>BGM をスケジュール再生し、拍カウントを開始する。Swift: BeatEngine.play()</summary>
-        public void StartSong()
+        /// <param name="beatZeroDspTime">拍 0 の DSP 時刻 (鳴っている曲の拍に合わせるとき)。null なら scheduleAheadSeconds 後</param>
+        public void StartSong(double? beatZeroDspTime = null)
         {
             if (_audioSource.clip == null && song != null) _audioSource.clip = song;
 
-            _dspSongStart = AudioSettings.dspTime + scheduleAheadSeconds;
+            _dspSongStart = beatZeroDspTime ?? AudioSettings.dspTime + scheduleAheadSeconds;
             CurrentBeat = -1;
             _audioSource.PlayScheduled(_dspSongStart);
         }
@@ -73,10 +74,10 @@ namespace EscapeNine.Runtime
         }
 
         /// <summary>BPM を変更して再スタート。Swift: BeatEngine.changeBPM(_:)</summary>
-        public void ChangeBPM(double newBpm)
+        public void ChangeBPM(double newBpm, double? beatZeroDspTime = null)
         {
             bpm = newBpm;
-            StartSong();
+            StartSong(beatZeroDspTime);
         }
 
         /// <summary>曲頭からの経過秒 (DSP クロック基準、オフセット補正込み)。</summary>

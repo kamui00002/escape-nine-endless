@@ -262,6 +262,21 @@ namespace EscapeNine.Runtime
             PlayBgm(BgmNameForFloor(floor), loop: true);
         }
 
+        /// <summary>
+        /// 鳴っているゲーム中の曲の、次の拍の頭が聞こえる DSP 時刻。曲が鳴っていなければ null。
+        /// 2 階からと一時停止のあとは曲を頭に戻さないので、拍のほうをこの時刻に合わせる (Swift は合わせない。2026-12-08 持ち主の判断)。
+        /// </summary>
+        public double? NextMusicBeatDspTime()
+        {
+            double? songBpm = SongBpm(_currentBgmName);
+            if (!songBpm.HasValue || !_bgmSource.isPlaying) return null;
+            double latency = IsMusicPitchCorrected ? PitchShifterLatency : 0.0;
+            double heardSeconds = (double)_bgmSource.timeSamples / _bgmSource.clip.frequency - latency * MusicRate;
+            double songBeatsPerSecond = songBpm.Value / 60.0;
+            return AudioSettings.dspTime
+                + MusicTempo.SecondsToNextBeat(heardSeconds * songBeatsPerSecond, songBeatsPerSecond * MusicRate);
+        }
+
         /// <summary>曲の速さと、音の高さを戻す量を、今の曲と階の BPM に合わせる。</summary>
         private void ApplyMusicRate()
         {

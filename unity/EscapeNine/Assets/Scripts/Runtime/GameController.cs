@@ -779,7 +779,7 @@ namespace EscapeNine.Runtime
                 //       防ぐため、満タンには戻さない。
                 // StartSong 直後の拍0を1回吸収し、最初の減算を丸1拍後にする (Swift の resume 相当)。
                 _suppressNextBeatDecrement = true;
-                _conductor.StartSong();
+                _conductor.StartSong(_audio.NextMusicBeatDspTime()); // 曲の続きの拍に合わせる
             }
             OnStateChanged?.Invoke();
         }
@@ -850,10 +850,13 @@ namespace EscapeNine.Runtime
             _startCountdownCoroutine = StartCoroutine(RunStartCountdown());
         }
 
-        /// <summary>拍クロックを始める。ランの最初の階なら、曲も拍 0 と同時に頭から鳴らす (Swift: startBGM + startGameMusicFromTop)。</summary>
+        /// <summary>
+        /// 拍クロックを始める。ランの最初の階なら、曲も拍 0 と同時に頭から鳴らす (Swift: startBGM + startGameMusicFromTop)。
+        /// 2 階からは曲が鳴り続けているので、曲の次の拍を拍 0 にする (最大 1 拍待つ。拍 0 は数えないので、最初のターンは短くならない)。
+        /// </summary>
         private void StartBeatClock()
         {
-            _conductor.ChangeBPM(_startCountdownBpm);
+            _conductor.ChangeBPM(_startCountdownBpm, _startMusicAtGo ? null : _audio.NextMusicBeatDspTime());
             if (!_startMusicAtGo) return;
             _startMusicAtGo = false;
             _audio.StartGameMusicFromTop(Session.CurrentFloor, _startCountdownBpm, _conductor.SongStartDspTime);
