@@ -447,11 +447,11 @@ namespace EscapeNine.Runtime.UI
             // キャラクター→ランキング→ショップ→[実績|遊び方]→設定→遺物庫。遺物庫のみ Swift 正本に
             // 対応なし、Unity 独自の Phase 5c メタ進行導線)
             CreateSecondaryButton(parent, "CharacterButton", Loc.T("キャラクター"), 0.5f, 0.550f, w, h,
-                () => NavigateTo(ScreenId.CharacterSelect));
+                () => NavigateTo(ScreenId.CharacterSelect, "character"));
             CreateSecondaryButton(parent, "RankingButton", Loc.T("ランキング"), 0.5f, 0.550f - gap, w, h,
-                () => NavigateTo(ScreenId.Ranking));
+                () => NavigateTo(ScreenId.Ranking, "ranking"));
             CreateSecondaryButton(parent, "ShopButton", Loc.T("ショップ"), 0.5f, 0.550f - gap * 2, w, h,
-                () => NavigateTo(ScreenId.Shop));
+                () => NavigateTo(ScreenId.Shop, "shop"));
 
             // ペア行 (実績 / 遊び方)。頻度の低い参照系アクションを1行にまとめて視覚的な階層を付ける。
             const float pairGap = 0.02f;
@@ -459,18 +459,18 @@ namespace EscapeNine.Runtime.UI
             float pairCy = 0.550f - gap * 3;
             CreateSecondaryButton(parent, "AchievementButton", Loc.T("実績"),
                 0.5f - pairW * 0.5f - pairGap * 0.5f, pairCy, pairW, h,
-                () => NavigateTo(ScreenId.Achievements));
+                () => NavigateTo(ScreenId.Achievements, "achievements"));
             CreateSecondaryButton(parent, "HowToButton", Loc.T("遊び方"),
                 0.5f + pairW * 0.5f + pairGap * 0.5f, pairCy, pairW, h,
-                () => NavigateTo(ScreenId.Tutorial));
+                () => NavigateTo(ScreenId.Tutorial, "howto"));
 
             CreateSecondaryButton(parent, "SettingsButton", Loc.T("設定"), 0.5f, 0.550f - gap * 4, w, h,
-                () => NavigateTo(ScreenId.Settings));
+                () => NavigateTo(ScreenId.Settings, "settings"));
 
             // 遺物庫 (Phase 5c、MetaShopScreen)。既存の「ショップ」(ScreenId.Shop = IAP でのキャラ購入・
             // 広告削除) とは別物なので、混同を避けるため「遺物庫」(レリックを集め・管理する場所) と命名する。
             CreateSecondaryButton(parent, "RelicVaultButton", Loc.T("遺物庫"), 0.5f, 0.550f - gap * 5, w, h,
-                () => NavigateTo(ScreenId.MetaShop));
+                () => NavigateTo(ScreenId.MetaShop, "relic_vault"));
         }
 
         /// <summary>
@@ -507,8 +507,10 @@ namespace EscapeNine.Runtime.UI
         }
 
         /// <summary>効果音 → 画面遷移の共通処理 (Swift: GameButton が内部で buttonTap を鳴らすのに対応)</summary>
-        private void NavigateTo(ScreenId id)
+        private void NavigateTo(ScreenId id, string analyticsButton)
         {
+            // Swift: 画面遷移の前に eg_home_button_tapped を送る
+            App.I.Analytics.LogHomeButtonTapped(analyticsButton);
             App.I.Audio.PlaySfx("button_tap");
             App.I.Router.Show(id);
         }
@@ -522,6 +524,7 @@ namespace EscapeNine.Runtime.UI
         /// </summary>
         public void TriggerPlay()
         {
+            App.I.Analytics.LogHomeButtonTapped("play");
             App.I.Audio.PlaySfx("button_tap");
             var player = App.I.Player;
             // メニューの曲は StartNewRun が止める (Swift は遷移前に stopBGMMusic())。
@@ -543,6 +546,7 @@ namespace EscapeNine.Runtime.UI
             var btn = UIFactory.TextButton(card, "DailyChallengeButton", Loc.T("デイリーチャレンジ"), 48,
                 UITheme.ButtonFill, UITheme.GoldText, () =>
                 {
+                    App.I.Analytics.LogHomeButtonTapped("daily");
                     App.I.Audio.PlaySfx("button_tap");
                     App.I.Router.Show(ScreenId.DailyChallenge);
                 });

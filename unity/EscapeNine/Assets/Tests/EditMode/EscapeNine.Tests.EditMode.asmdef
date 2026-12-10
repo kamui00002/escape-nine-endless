@@ -4,6 +4,7 @@
     "references": [
         "EscapeNine.Core",
         "EscapeNine.Runtime",
+        "Unity.Purchasing",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

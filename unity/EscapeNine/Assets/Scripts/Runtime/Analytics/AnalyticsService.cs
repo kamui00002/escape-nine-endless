@@ -41,11 +41,14 @@ namespace EscapeNine.Runtime.Analytics
         private const string EventTutorialStepCompleted = "eg_tutorial_step_completed";
         private const string EventTutorialComplete = "eg_tutorial_complete";
         private const string EventPurchase = "purchase";
+        private const string EventHomeButtonTapped = "eg_home_button_tapped";
+        private const string EventShareTapped = "eg_share_tapped";
         private const string EventFirstMove = "eg_first_move";
         private const string EventInterstitialShown = "eg_interstitial_shown";
 
         // MARK: - Parameter Keys (Swift: AnalyticsParam と厳密一致、スネークケース)
         private const string ParamFloor = "floor";
+        private const string ParamButton = "button";
         private const string ParamFromFloor = "from_floor";
         private const string ParamIsDailyChallenge = "is_daily_challenge";
         private const string ParamCharacterId = "character_id";
@@ -159,6 +162,22 @@ namespace EscapeNine.Runtime.Analytics
             {
                 { ParamElapsedSeconds, elapsedSeconds }
             });
+        }
+
+        /// <summary>
+        /// `eg_home_button_tapped` を送信する (Swift: AnalyticsLogger.logHomeButtonTapped)。ホームのボタンを押したとき、画面遷移の前に呼ぶ。
+        /// button の値は Swift と同じ: play / daily / character / ranking / shop / achievements / howto / settings。
+        /// Unity だけ: relic_vault (遺物庫ボタン)。
+        /// </summary>
+        public void LogHomeButtonTapped(string button)
+        {
+            Log(EventHomeButtonTapped, new Dictionary<string, object> { { ParamButton, button } });
+        }
+
+        /// <summary>`eg_share_tapped` を送信する (Swift: AnalyticsLogger.logShareTapped)。リザルトのシェアを押したときに呼ぶ。</summary>
+        public void LogShareTapped(int floor)
+        {
+            Log(EventShareTapped, new Dictionary<string, object> { { ParamFloor, floor } });
         }
 
         /// <summary>`purchase` を送信する。IAP 購入確定 (OnPurchasePending) 時に呼び出す。</summary>

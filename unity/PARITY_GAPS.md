@@ -13,6 +13,11 @@
 | `app_open` | Unity 未送信 | Firebase 専用（GA4→Google Ads コンバージョン経路）。PostHog には元々流れていない |
 | `tutorial_complete`（無 prefix 版） | Unity 未送信 | iOS の GA4→Google Ads コンバージョン専用イベント（2026-07-15 に発火場所を初回オンボーディング完了時のみへ是正済み）。Unity は PostHog のみで対応不要 |
 | `aiLevel` の永続化 | Unity は PlayerPrefs 保存 | iOS は GameView の @State（画面間受け渡しのため。PlayerState.cs コメント明記） |
+| 「準備はできましたか？」画面と鬼の強さ選び | Unity は「冒険を始める」で毎回すぐ始まり、鬼の強さは設定画面で選ぶ（保存される）。準備画面のコードは GameScreen に残るが、ふつうの流れでは出ない | Swift は初めての 1 回だけすぐ始め、2 回目から毎回この画面を挟んで強さを選ばせる（GameView の onAppear）。Unity は Phase 2（57fbc4b）からこの作り。2026-12-11 に B-20 の調べで気づき、持ち主の判断で今のまま |
+| `eg_game_ready_shown` | Unity 未送信 | 上の行のとおり、Unity は準備画面をふつうの流れで出さないので、数えるものが無い。2026-12-11 持ち主の判断 |
+| チュートリアルの `step_number` | Unity は 1〜6（Swift は 1〜4） | チュートリアルのページの作りが違う（Unity は 6 ページ）。番号を Swift に合わせると、どのページで止まったかが分からなくなるため |
+| `eg_home_button_tapped` の `relic_vault` | Unity だけが送る値 | 遺物庫ボタン（MetaShop）は Unity 独自。ほかの値（play / daily / character / ranking / shop / achievements / howto / settings）は Swift と同じ。2026-12-11 |
+| `purchase` の金額が取れないとき | Unity は従来の固定の円（広告削除 480・キャラ `GameConfig.PremiumCharacterPrice`、"JPY"）を送る。取れるときは Swift と同じくストアの値段と通貨（`ProductMetadata.localizedPrice` / `isoCurrencyCode`） | Swift は 0 と "JPY" に戻るが、0 だと売上がゼロに数えられるため。2026-12-11。**集計の注意**: 海外のストアで買われると `value` の通貨が混ざる（480 円と 3.99 ドルなど。Swift も同じ）ので、PostHog では `currency` ごとに分けて合計する |
 | Reduce Motion | Unity はアプリ内トグル（既定 OFF） | iOS は OS 設定 `UIAccessibility.isReduceMotionEnabled` を自動検出。Unity 独自設定として文書化済み — ただし体験としては後退（B-4 も参照） |
 | ローグライク拡張（レリック/残光/分岐ルート/ボスパターン） | Unity のみ | Phase 5 の意図的な深化。Swift 正本に対応物なし |
 | ナイトキャラ | 両方に実装あり | 要件定義書に未記載だが両実装一致（差分ではない、記録のみ） |
@@ -47,7 +52,7 @@
 | B-6 | 色覚多様性配慮（斜線+アイコン） | Unity ゼロ | iOS も実質オンボーディング Step2 限定。両版とも本編の危険表示は色依存 — 対応するなら両版同時に |
 | B-8 | **Game Center** | 未実装（意図的・将来やりたい） | Unity は世界ランキングを **Firebase Firestore REST** で実装、**Game Center は未使用**（`GameController.cs:1032`/`RankingStore.cs`/`RankingScreen.cs` は TODO コメントのみ）。Swift 版のリーダーボード `highestfloor` は Unity 未結線。**2026-07-19 App Store 提出は ASC で Game Center オフ**（build22 に game-center entitlement 無し・オーナー決定）。将来実装は entitlement 付与(PostProcess)+GameKit スコア送信の TODO 結線。詳細: memory `gamecenter-deferred` |
 | B-10 | Swift ブランチ `claude/sharp-sagan-ynlb48` の残り | 未移植・一部未確認 | ① 英語対応 (0ce1830) は画面の文・辞書・テストまで移植済み (2026-12-06)。iOS の Info.plist 側 (トラッキング許可文の英語・対応言語の表示) も build 26 から入り、日本語の端末で日本語のままなことは 2026-12-08 に build 27 の実機で確認済み。英語の端末での確認は残り ②③ の「未確認」は 2026-12-07 の監査で確かめ、未移植と分かったものを B-12〜B-20 に分けた。移植済みと確認できたもの: 曲の使い分けと効果音 5 種・キャラの絵・リザルトの作り・チュートリアルの 4 方向・ナイトのランキング許可（rules がデプロイ済みかは未確認）。実績の判定は fe70fc6 で移植済み。このブランチにある古い Swift のファイルは直していない |
-| B-20 | 分析イベントと計測の差 | 未移植 | Swift だけにある: `eg_game_ready_shown`・`eg_home_button_tapped`（button）・`eg_share_tapped`（floor）。チュートリアルの `step_number` は Swift 1〜4・Unity 1〜6。`purchase` の金額は、Unity では円の固定値（海外のストアでは実際の額とずれる）。`eg_first_move`・`eg_interstitial_shown` とチュートリアル 4 ページ目（Unity は 6 ページ目）の文は 2026-12-08 に移植済み |
+| B-20 | 分析イベントと計測の差 | **移植済み・PostHog での着信確認待ち**（2026-12-11） | `eg_home_button_tapped`（button）・`eg_share_tapped`（floor）を足し、`purchase` の金額と通貨をストアの値段にした（取れないときは固定の円）。`eg_game_ready_shown` は送らない・チュートリアルの `step_number` はそのまま（どちらも A 表）。`eg_first_move`・`eg_interstitial_shown` とチュートリアル 4 ページ目（Unity は 6 ページ目）の文は 2026-12-08 に移植済み。**残る確認: 次の TestFlight で遊んだあと、PostHog に 2 つの新しいイベントが届くか・海外の値段は実機の購入でしか確かめられない**。HomeScreen・ResultScreen の呼び出しは自動テスト無し。確認が済んだら行を消す |
 
 ※ B-7（iOS: `tutorial_complete` のファサード迂回）は 2026-07-15 解消: GA4 コンバージョン発火を v1.1 オンボーディング初回完了時（OnboardingTutorialView）へ移設し、「遊び方」再視聴経路からは削除。A 表の `tutorial_complete` 行も参照。
 

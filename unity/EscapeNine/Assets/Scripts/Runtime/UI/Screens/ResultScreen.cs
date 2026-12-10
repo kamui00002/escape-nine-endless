@@ -832,6 +832,7 @@ namespace EscapeNine.Runtime.UI
             {
                 App.I.Haptics?.Impact(HapticStyle.Light); // Swift: HapticsHelper.impact(.light) が先
                 App.I.Audio.PlaySfx("button_tap");
+                App.I.Analytics.LogShareTapped(_data.Floor); // Swift: 振動 → logShareTapped → シート
             }
 
             string text = ShareTextBuilder.Build(

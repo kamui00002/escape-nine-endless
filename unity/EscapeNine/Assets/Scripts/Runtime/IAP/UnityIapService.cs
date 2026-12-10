@@ -171,6 +171,19 @@ namespace EscapeNine.Runtime.IAP
         }
 
         /// <summary>
+        /// purchase イベントの金額と通貨を決める。ストアの本当の値段 (localizedPrice / isoCurrencyCode) が取れれば
+        /// それを使い、取れなければ従来の固定の円 (広告削除 480 / キャラ GameConfig.PremiumCharacterPrice) に戻る
+        /// (Swift は 0 に戻るが、0 だと売上がゼロに数えられるので固定値を残す)。テストのため public。
+        /// </summary>
+        public static (double value, string currency) ResolvePurchaseValue(string productId, ProductMetadata metadata)
+        {
+            if (metadata != null && metadata.localizedPrice > 0 && !string.IsNullOrEmpty(metadata.isoCurrencyCode))
+                return ((double)metadata.localizedPrice, metadata.isoCurrencyCode);
+            double fallback = productId == PlayerState.ProductRemoveAds ? 480.0 : GameConfig.PremiumCharacterPrice;
+            return (fallback, "JPY");
+        }
+
+        /// <summary>
         /// Two-Step Purchase Flow の Step2。購入 (課金) は完了したがまだ確定していない状態。
         /// Swift の updatePurchasedProducts(transaction) + transaction.finish() に相当。
         /// 「保存してから確定する」の順序を守るため、PlayerState.AddPurchasedProduct (内部で Save()
@@ -202,10 +215,8 @@ namespace EscapeNine.Runtime.IAP
             // 非消耗型は本物の再購入が起きないため、新規付与時のみ送信し PostHog 指標の水増しを防ぐ。
             if (!wasOwned)
             {
-                double value = productId == PlayerState.ProductRemoveAds
-                    ? 480.0
-                    : GameConfig.PremiumCharacterPrice;
-                _analytics?.LogPurchase(productId, value, "JPY");
+                var (value, currency) = ResolvePurchaseValue(productId, product?.metadata);
+                _analytics?.LogPurchase(productId, value, currency);
             }
 
             _store.ConfirmPurchase(order);
