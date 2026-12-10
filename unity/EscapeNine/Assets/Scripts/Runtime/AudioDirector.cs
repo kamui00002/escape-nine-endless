@@ -225,6 +225,9 @@ namespace EscapeNine.Runtime
         /// <summary>StartGameMusicFromTop が曲を鳴らし始める時刻として予約した DSP 時刻 (まだなら負)。</summary>
         public double MusicStartDspTime { get; private set; } = -1.0;
 
+        /// <summary>BGM の AudioSource を鳴らし始めた回数。テストで鳴らし直しを見分けるための数。動きには使わない。</summary>
+        public int BgmStartCount { get; private set; }
+
         /// <summary>音の高さを戻すミキサーを通ると、音がこの秒数だけ遅れて出る。</summary>
         public static double PitchShifterLatency => (double)PitchShifterFftSize / AudioSettings.outputSampleRate;
 
@@ -249,6 +252,7 @@ namespace EscapeNine.Runtime
             if (!SetBgm(BgmNameForFloor(floor), loop: true)) return;
             MusicStartDspTime = beatDspTime - (IsMusicPitchCorrected ? PitchShifterLatency : 0.0);
             _bgmSource.PlayScheduled(MusicStartDspTime);
+            BgmStartCount++;
         }
 
         /// <summary>
@@ -346,7 +350,11 @@ namespace EscapeNine.Runtime
         {
             // 同じ BGM が再生中なら何もしない (Swift: playBGMMusic の先頭ガード)
             if (_currentBgmName == name && _bgmSource.isPlaying) return;
-            if (SetBgm(name, loop)) _bgmSource.Play();
+            if (SetBgm(name, loop))
+            {
+                _bgmSource.Play();
+                BgmStartCount++;
+            }
         }
 
         /// <summary>曲・音量・速さを AudioSource に入れる (まだ鳴らさない)。ファイルが無ければ false。</summary>

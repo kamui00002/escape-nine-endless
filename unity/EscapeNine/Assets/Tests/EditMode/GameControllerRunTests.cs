@@ -263,6 +263,7 @@ namespace EscapeNine.Tests.EditMode
         {
             _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 9);
             double startedAt = Audio.MusicStartDspTime;
+            int startCount = Audio.BgmStartCount;
             ClearFloorNow();
             if (_game.IsRouteChoicePending) _game.ChooseRoute(RouteChoice.Safe);
             if (_game.IsRelicDraftPending) _game.ChooseRelic(_game.CurrentDraftCandidates[0].Id);
@@ -271,6 +272,7 @@ namespace EscapeNine.Tests.EditMode
 
             Assert.AreEqual(10, _game.Session.CurrentFloor, "前提: 次の階");
             Assert.AreEqual(startedAt, Audio.MusicStartDspTime, "曲は頭に戻さない");
+            Assert.AreEqual(startCount, Audio.BgmStartCount, "次の階で AudioSource を鳴らし直さない");
             Assert.AreEqual(Floor.CalculateBPM(10) * 1.1, Beat.bpm, 1e-6, "前提: 拍にもレリックが効いている");
             Assert.AreEqual(Beat.bpm / GameConfig.BgmEarlyBaseBPM, Audio.MusicRate, 1e-6);
         }
@@ -280,12 +282,14 @@ namespace EscapeNine.Tests.EditMode
         {
             _game.StartNewRun(CharacterType.Hero, AILevel.Easy, 50);
             Assert.AreEqual("bgm_early", Audio.CurrentBgmName);
+            int startCount = Audio.BgmStartCount;
             ClearFloorNow();
             if (_game.IsRouteChoicePending) _game.ChooseRoute(RouteChoice.Safe);
             if (_game.IsRelicDraftPending) _game.ChooseRelic(_game.CurrentDraftCandidates[0].Id);
             _game.AdvanceToNextFloor();
 
             Assert.AreEqual("bgm_late", Audio.CurrentBgmName);
+            Assert.AreEqual(startCount + 1, Audio.BgmStartCount, "曲が替わる階では鳴らし直す (1 回)");
             Assert.AreEqual(Beat.bpm / GameConfig.BgmLateBaseBPM, Audio.MusicRate, 1e-6);
         }
 
