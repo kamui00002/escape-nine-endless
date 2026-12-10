@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using EscapeNine.Core;
 
 namespace EscapeNine.Runtime
 {
@@ -117,6 +118,8 @@ namespace EscapeNine.Runtime
                 var wrapper = JsonUtility.FromJson<RankingListWrapper>(json);
                 if (wrapper?.entries != null)
                 {
+                    // 1.2.6 までは 100 階クリアが 101 で保存されたので、読むたびに 100 に丸める (保存し直しはしない。PlayerState.Load と同じ)
+                    foreach (var e in wrapper.entries) e.floor = Mathf.Min(e.floor, GameConfig.MaxFloors);
                     _rankings = wrapper.entries.OrderByDescending(e => e.floor).ToList();
                 }
             }

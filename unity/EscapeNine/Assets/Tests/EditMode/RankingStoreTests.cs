@@ -32,6 +32,17 @@ namespace EscapeNine.Tests.EditMode
         }
 
         [Test]
+        public void LoadRankings_ClampsOldFloor101To100()
+        {
+            // 1.2.6 までは 100 階クリアが 101 で保存されていた (PlayerState.Load と同じく 100 に丸める)
+            PlayerPrefs.SetString("localRankings",
+                "{\"entries\":[{\"id\":\"a\",\"floor\":101,\"playerName\":\"p\",\"characterType\":\"hero\",\"timestamp\":\"2026-01-01T00:00:00.0000000Z\"}]}");
+            var store = new RankingStore();
+            Assert.AreEqual(100, store.GetTopScore());
+            Assert.AreEqual(100, store.GetRankings()[0].floor);
+        }
+
+        [Test]
         public void SubmitScore_SortsByFloorDescending()
         {
             var store = new RankingStore();
