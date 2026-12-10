@@ -21,6 +21,7 @@ namespace EscapeNine.Tests.EditMode
             public int ShowCount;
             public int PrepareCount;
             public Action PendingClose; // 広告が閉じるまで呼ばれない onClosed
+            public bool CloseImmediately; // true なら ShowInterstitial の中ですぐ onClosed を呼ぶ (広告削除済みなどの分岐)
 
             public bool AdsRemoved => Removed;
             public bool IsInterstitialReady => Ready;
@@ -28,7 +29,12 @@ namespace EscapeNine.Tests.EditMode
             public void ShowBanner() { }
             public void HideBanner() { }
             public void PrepareInterstitial() => PrepareCount++;
-            public void ShowInterstitial(Action onClosed = null) { ShowCount++; PendingClose = onClosed; }
+            public void ShowInterstitial(Action onClosed = null)
+            {
+                ShowCount++;
+                PendingClose = onClosed;
+                if (CloseImmediately) onClosed?.Invoke();
+            }
             public void RequestTrackingAuthorization(Action onDone = null) => onDone?.Invoke();
         }
 
@@ -71,6 +77,10 @@ namespace EscapeNine.Tests.EditMode
             _now = _now.AddSeconds(secondsLater);
             _gate.RegisterGameEnd();
             _gate.ShowPending();
+            // 実際の広告は見終わると閉じる。閉じないままだと次の広告が出せない (ゲートは閉じる通知を待つ)
+            var close = _ads.PendingClose;
+            _ads.PendingClose = null;
+            close?.Invoke();
         }
 
         [Test]
@@ -130,6 +140,74 @@ namespace EscapeNine.Tests.EditMode
             _ads.PendingClose();
             Assert.AreEqual(1, retried);
             CollectionAssert.AreEqual(new[] { 6 }, _loggedGames);
+        }
+
+        /// <summary>5 回終えたあと 6 回目が終わって、広告を出すと決まったところまで。</summary>
+        private void ReachPendingSixth()
+        {
+            for (int i = 0; i < 5; i++) FinishGame();
+            _now = _now.AddSeconds(120);
+            _gate.RegisterGameEnd();
+            Assert.IsTrue(_gate.IsPending, "前提: 6 回目で出すと決まった");
+        }
+
+        [Test]
+        public void TapAfterAutoShow_WaitsForClose()
+        {
+            ReachPendingSixth();
+            _gate.ShowPending(); // 0.5 秒後の自動表示 (コールバック無し)
+            int cb = 0;
+            _gate.ShowPending(() => cb++); // 広告が覆う前の「もう一回」
+            Assert.AreEqual(0, cb, "閉じるまでゲームを始めない");
+            _ads.PendingClose();
+            Assert.AreEqual(1, cb);
+            Assert.AreEqual(1, _ads.ShowCount);
+        }
+
+        [Test]
+        public void TwoTaps_BothWaitForClose_AndRunOnceEach()
+        {
+            ReachPendingSixth();
+            int cb1 = 0, cb2 = 0;
+            _gate.ShowPending(() => cb1++);
+            _gate.ShowPending(() => cb2++);
+            Assert.AreEqual(0, cb1);
+            Assert.AreEqual(0, cb2);
+            _ads.PendingClose();
+            Assert.AreEqual(1, cb1);
+            Assert.AreEqual(1, cb2);
+            Assert.AreEqual(1, _ads.ShowCount);
+        }
+
+        [Test]
+        public void AdClosingInsideShow_DoesNotLeaveShowingMark()
+        {
+            ReachPendingSixth();
+            _ads.CloseImmediately = true;
+            int cb = 0;
+            _gate.ShowPending(() => cb++);
+            Assert.AreEqual(1, cb);
+            Assert.IsFalse(_gate.IsShowing, "その場で閉じた広告に印を残さない");
+        }
+
+        [Test]
+        public void NoCloseNotification_ReleasesAtFiveSeconds()
+        {
+            ReachPendingSixth();
+            _gate.ShowPending(); // 広告を出す (閉じる通知は来ない)
+            int early = 0, late = 0;
+            _now = _now.AddSeconds(4.9);
+            _gate.ShowPending(() => early++);
+            Assert.AreEqual(0, early, "4.9 秒ではまだ待つ");
+            _now = _now.AddSeconds(0.1); // 出してから 5.0 秒
+            _gate.ShowPending(() => late++);
+            Assert.AreEqual(1, late, "5 秒以上たったら通す");
+            Assert.IsTrue(_gate.IsShowing, "印は下ろさない");
+
+            _ads.PendingClose(); // 閉じる通知が後で来たら、待っていた分だけ呼ぶ
+            Assert.AreEqual(1, early);
+            Assert.AreEqual(1, late, "通した分は二重に呼ばない");
+            Assert.IsFalse(_gate.IsShowing);
         }
 
         [Test]
