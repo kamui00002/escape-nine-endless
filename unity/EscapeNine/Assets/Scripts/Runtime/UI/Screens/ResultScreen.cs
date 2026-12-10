@@ -106,6 +106,8 @@ namespace EscapeNine.Runtime.UI
         // ---- 全画面広告 (出すかどうかは InterstitialGate が決める) ----
         private Coroutine _interstitialRoutine;
         private bool _gameEndRegistered; // このリザルトを数えたか (OnShow だけ送り直されても 2 回数えない。Swift: adShown)
+        private Coroutine _reviewRoutine;
+        private bool _reviewJudged;      // このリザルトでレビュー依頼を判定したか (OnShow の送り直しで 2 回判定しない。OnHide で戻す)
         private bool _left;              // 「もう一回」「ホーム」で先へ進んだか (広告が開く途中の連打で 2 回進まない)
 
         private Coroutine _entranceRoutine;
@@ -383,6 +385,28 @@ namespace EscapeNine.Runtime.UI
                 App.I.Interstitials.RegisterGameEnd();
                 if (App.I.Interstitials.IsPending) _interstitialRoutine = StartCoroutine(InterstitialRoutine());
             }
+
+            // 自己ベスト直後のレビュー依頼 (Swift: ResultView.askAfterPersonalBestIfNeeded。通知の段は無い)。
+            // 正規ルート (payload あり) だけ。広告の判定のあとで見るので、広告を出す回は頼まない。
+            if (!_reviewJudged)
+            {
+                _reviewJudged = true;
+                if (payload is ResultPayload && App.I != null && App.I.Reviews != null)
+                {
+                    bool adPending = App.I.Interstitials != null && App.I.Interstitials.IsPending;
+                    if (App.I.Reviews.ShouldAsk(_data.IsNewBest, _data.Floor, adPending))
+                    {
+                        _reviewRoutine = StartCoroutine(ReviewRoutine());
+                    }
+                }
+            }
+        }
+
+        private IEnumerator ReviewRoutine()
+        {
+            yield return new WaitForSecondsRealtime((float)GameConfig.PersonalBestPromptDelaySeconds);
+            _reviewRoutine = null;
+            App.I.Reviews.Ask();
         }
 
         private IEnumerator InterstitialRoutine()
@@ -395,6 +419,8 @@ namespace EscapeNine.Runtime.UI
         public override void OnHide()
         {
             _gameEndRegistered = false;
+            _reviewJudged = false;
+            if (_reviewRoutine != null) { StopCoroutine(_reviewRoutine); _reviewRoutine = null; } // 離れたら頼まない (次の機会へ)
             if (_interstitialRoutine != null) { StopCoroutine(_interstitialRoutine); _interstitialRoutine = null; }
             HideToast();
             StopEntranceEffects();

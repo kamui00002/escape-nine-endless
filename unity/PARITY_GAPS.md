@@ -32,6 +32,7 @@
 | ダッシュ発動中の 1 マス移動 | Unity はダッシュ発動中も普通の 1 マス移動ができ、2 マス動いたときだけ回数を使う | Swift はダッシュ先しか有効にせず、隣のマスを選ぶと負けになる（中央のマスからはダッシュ先が全部盤の外で、必ず負ける）。オーナー判断で Unity は許す（`GameSession.ValidateMove` のコメント）。台帳への記録漏れを 2026-12-07 に補った |
 | 購入の復元に失敗したときの表示 | Unity は復元が失敗したとき・ストアにつながっていないときに「購入の復元に失敗しました」と出す (ショップ・設定)。購入のキャンセルと承認待ちは何も出さない (Swift と同じ) | Swift は `PurchaseManager.restorePurchases` が成否を見ずに「復元完了」を出しており (失敗の文は `errorMessage` に入るだけで、どの画面も読まない)、写せる正解が無い。失敗を成功と見せないよう、2026-12-06 持ち主の判断で失敗と出すことにした。文の対応は `Runtime/IAP/PurchaseOutcome.cs` の 1 か所 |
 | ボス警告を出す位置 | Unity は「ボス出現！」と階数を、開始カウントの数字の上 (コンボ・ターン・スキルの 3 行の位置) に暗い帯ごと出す。盾のアイコンは無い | Swift は画面の中央に出し、同じ中央に出る開始カウントの数字と重なる。重なりを無くし、GO! のあと (警告が出たままでも動ける) に盤面を隠さないため。2026-12-08 |
+| 自己ベスト直後のレビュー依頼 (Swift 998fd33 / 3b40404) | 1 度きり・5 階以上の自己ベスト・その回に全画面広告を出さないとき・リザルトの 1.2 秒後、は同じ。違いは ① 通知の許可の段が無く、5 階以上で自己ベストを更新した最初の場面で頼む ② 頼み済みの印は、1.2 秒待って実際に頼み、iOS の窓口が使えたときに付ける。待つ間にリザルトを離れたら頼まずに次の機会へ回す ③ デイリーでは頼まない | ① Swift は 1 回目の自己ベスト (2 階以上) で通知の許可、2 回目以降でレビューを頼むが、Unity には通知の機能が無い (B-3)。2026-12-10 持ち主の判断 ② Swift は先に印を付けるので、ワンタップのリトライですぐ離れると、一度も出ないまま使い切ってしまうため ③ デイリーの階は自己ベストにしない (この表の「デイリーのリザルト」) ため。2026-12-10。**未確認 (App Store に出す前に確かめる)**: Unity の窓口 (6000.3.19f1 の StoreReview.m) は iOS 14 で非推奨の `+[SKStoreReviewController requestReview]` を呼び、ダイアログが出なくても true を返して頼み済みにする。iOS 26 で実際に出るかを、アプリを消してから Xcode の開発版で確かめる (TestFlight では出ない)。出なければ requestReviewInScene: などを呼ぶ自前の窓口を `ReviewPrompter` に差し込む |
 
 ## B. 未移植・未実装（要対応。勝手に「完了」扱いしない）
 
@@ -39,13 +40,12 @@
 |---|---|---|---|
 | B-1 | **セーブ互換の移行コード** | **実装済み・実機検証待ち**（2026-07-15） | `SwiftSaveMigration.RunOnce()` が進行/課金直結の3キー（`purchasedProductIDs`=Keychain / `unlockedCharacters`=NSArray / `unlockedAchievements`=日本語blob）を一回限り変換。`localRankings`/`dailyChallengeHistory` は実害軽微のため意図的スキップ。**残る出荷ゲート: Swift 版でプレイした実機で Unity 版を起動するハッピーパス確認（人間ゲート）**。詳細は `.claude/rules/save-compat-ledger.md` |
 | B-2 | **ハプティクス実発火** | **未実装のまま Phase 4 完了申告と矛盾** | `PlayerState.HapticsEnabled` と SettingsScreen のトグル UI だけ存在し、振動 API 呼び出しゼロ（SettingsScreen.cs:196 に「Phase 4/juice 送り」コメント残存）。トグルが機能しない騙し UI 状態 |
-| B-3 | **抜かれ通知**（`eg_overtaken_notification_shown`） | 機能ごと未移植 | iOS Sprint2 F2 機能。移植するか捨てるか判断が必要（捨てるなら A 表へ移動） |
+| B-3 | **抜かれ通知**（`eg_overtaken_notification_shown`） | 機能ごと未移植 | iOS Sprint2 F2 機能。移植するか捨てるか判断が必要（捨てるなら A 表へ移動）。Swift は自己ベスト直後に通知の許可も頼む（B-19 のレビュー依頼は、この段を飛ばして 2026-12-10 に移植した。A 表「自己ベスト直後のレビュー依頼」） |
 | B-4 | VoiceOver / スクリーンリーダー | Unity ゼロ | iOS は GridCellView に盤面読み上げ実装あり (鬼の予告の「、次は上に動く」も含む)。uGUI はネイティブ連携が薄くプラグイン等の検討が必要 |
 | B-5 | Dynamic Type / フォントスケール | Unity ゼロ | iOS も本編は固定 pt（チュートリアルのみセマンティック）なので優先度低 |
 | B-6 | 色覚多様性配慮（斜線+アイコン） | Unity ゼロ | iOS も実質オンボーディング Step2 限定。両版とも本編の危険表示は色依存 — 対応するなら両版同時に |
 | B-8 | **Game Center** | 未実装（意図的・将来やりたい） | Unity は世界ランキングを **Firebase Firestore REST** で実装、**Game Center は未使用**（`GameController.cs:1032`/`RankingStore.cs`/`RankingScreen.cs` は TODO コメントのみ）。Swift 版のリーダーボード `highestfloor` は Unity 未結線。**2026-07-19 App Store 提出は ASC で Game Center オフ**（build22 に game-center entitlement 無し・オーナー決定）。将来実装は entitlement 付与(PostProcess)+GameKit スコア送信の TODO 結線。詳細: memory `gamecenter-deferred` |
 | B-10 | Swift ブランチ `claude/sharp-sagan-ynlb48` の残り | 未移植・一部未確認 | ① 英語対応 (0ce1830) は画面の文・辞書・テストまで移植済み (2026-12-06)。iOS の Info.plist 側 (トラッキング許可文の英語・対応言語の表示) も build 26 から入り、日本語の端末で日本語のままなことは 2026-12-08 に build 27 の実機で確認済み。英語の端末での確認は残り ②③ の「未確認」は 2026-12-07 の監査で確かめ、未移植と分かったものを B-12〜B-20 に分けた。移植済みと確認できたもの: 曲の使い分けと効果音 5 種・キャラの絵・リザルトの作り・チュートリアルの 4 方向・ナイトのランキング許可（rules がデプロイ済みかは未確認）。実績の判定は fe70fc6 で移植済み。このブランチにある古い Swift のファイルは直していない |
-| B-19 | 自己ベスト直後のレビュー依頼 (Swift 998fd33) | 未移植 | Swift は 2 回目以降の自己ベスト（5 階以上）で 1 回だけレビューを頼む（`reviewPromptMinFloor`）。Unity にはレビュー依頼そのものが無い。通知の許可は B-3 とセット |
 | B-20 | 分析イベントと計測の差 | 未移植 | Swift だけにある: `eg_game_ready_shown`・`eg_home_button_tapped`（button）・`eg_share_tapped`（floor）。チュートリアルの `step_number` は Swift 1〜4・Unity 1〜6。`purchase` の金額は、Unity では円の固定値（海外のストアでは実際の額とずれる）。`eg_first_move`・`eg_interstitial_shown` とチュートリアル 4 ページ目（Unity は 6 ページ目）の文は 2026-12-08 に移植済み |
 
 ※ B-7（iOS: `tutorial_complete` のファサード迂回）は 2026-07-15 解消: GA4 コンバージョン発火を v1.1 オンボーディング初回完了時（OnboardingTutorialView）へ移設し、「遊び方」再視聴経路からは削除。A 表の `tutorial_complete` 行も参照。

@@ -20,7 +20,7 @@ Unity 版は「**既存 iOS アプリのアップデート差し替え**」で�
 
 ## 互換キー一覧（Swift キー名を踏襲・型も一致）
 
-`highestFloor`(int) / `selectedCharacter`(string) / `adRemoved` / `bgmVolume` / `seVolume` / `isBGMEnabled` / `isSFXEnabled` / `hasSeenTutorial` / `hasSeenTutorialV1_1` / `oneTapRetryEnabled` / `hapticsEnabled` / `adGamesPlayedCount`(int、全画面広告の判定に使うゲーム回数。Swift: AdMobService の gamesPlayedKey) / `hasPlayedFirstGame`(bool、1 回でもゲームを始めたか。Swift: HomeView・GameView の @AppStorage)
+`highestFloor`(int) / `selectedCharacter`(string) / `adRemoved` / `bgmVolume` / `seVolume` / `isBGMEnabled` / `isSFXEnabled` / `hasSeenTutorial` / `hasSeenTutorialV1_1` / `oneTapRetryEnabled` / `hapticsEnabled` / `adGamesPlayedCount`(int、全画面広告の判定に使うゲーム回数。Swift: AdMobService の gamesPlayedKey) / `hasPlayedFirstGame`(bool、1 回でもゲームを始めたか。Swift: HomeView・GameView の @AppStorage) / `didRequestReviewAfterBest`(bool、自己ベスト直後に App Store のレビューを頼んだか。Swift: Constants.didRequestReviewKey)
 
 ※ iOS の `sfxVolume`（AudioManager 側）と `hasLaunchedBefore` は Unity 非採用（`seVolume` へ統一済み = Swift 二重経路負債の解消、unity-migration-plan.md 記載）。
 

@@ -17,6 +17,12 @@ namespace EscapeNine.Core
         /// <summary>自己ベスト更新ファンファーレ (sfx_new_record) を鳴らす最低階層。Swift: Constants.personalBestPromptMinFloor</summary>
         public const int PersonalBestPromptMinFloor = 2;
 
+        /// <summary>自己ベスト直後に App Store のレビューを頼む最低階層。Swift: Constants.reviewPromptMinFloor</summary>
+        public const int ReviewPromptMinFloor = 5;
+
+        /// <summary>自己ベストを出してから、レビューを頼むまで待つ秒数。Swift: Constants.personalBestPromptDelaySeconds</summary>
+        public const double PersonalBestPromptDelaySeconds = 1.2;
+
         /// <summary>リザルトの「次の目標」に出す節目の階。Swift: Constants.goalMilestoneFloors (998fd33)</summary>
         public static readonly int[] GoalMilestoneFloors = { 10, 25, 50, 75, 100 };
 

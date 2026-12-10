@@ -35,6 +35,7 @@ namespace EscapeNine.Runtime
 
         /// <summary>全画面広告を出すかどうかと時機。画面は Ads.ShowInterstitial を直接呼ばず、ここを通す。</summary>
         public InterstitialGate Interstitials;
+        public EscapeNine.Runtime.Review.ReviewPrompter Reviews; // 自己ベスト直後のレビュー依頼 (B-19)
 
         /// <summary>
         /// 課金サービスの継ぎ目 (IAP groundwork)。現状は StubIapService (no-op、Editor/DevBuild のみ
@@ -123,6 +124,7 @@ namespace EscapeNine.Runtime
             Ads = new StubAdService(Player);
 #endif
             Interstitials = new InterstitialGate(Ads, Player, Analytics);
+            Reviews = new EscapeNine.Runtime.Review.ReviewPrompter(Player);
             Ads.Initialize();
             // ATT はアプリ起動につき 1 回 (Awake は App シングルトン確立時にしか通らないため自然に once-only)。
             Ads.RequestTrackingAuthorization();

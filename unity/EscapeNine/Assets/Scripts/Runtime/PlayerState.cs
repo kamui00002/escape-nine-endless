@@ -33,6 +33,7 @@ namespace EscapeNine.Runtime
         private const string HasSeenTutorialKey = "hasSeenTutorial";
         private const string HasSeenTutorialV11Key = "hasSeenTutorialV1_1";
         private const string HasPlayedFirstGameKey = "hasPlayedFirstGame"; // Swift: HomeView / GameView の @AppStorage (97b9aa4)
+        private const string DidRequestReviewAfterBestKey = "didRequestReviewAfterBest"; // Swift: Constants.didRequestReviewKey (998fd33)
         // Phase 5c: レリック解放時の一度きりの説明オーバーレイ (RELIC_COHERENCE_AUDIT.md §4)。
         // Swift正本には対応なし (Unity固有拡張)。
         private const string HasSeenRelicIntroKey = "hasSeenRelicIntro";
@@ -93,6 +94,9 @@ namespace EscapeNine.Runtime
 
         /// <summary>1 回でもゲームを始めたか。GameController.StartNewRun が立てる。Swift: hasPlayedFirstGame</summary>
         public bool HasPlayedFirstGame { get; set; }
+
+        /// <summary>自己ベスト直後のレビュー依頼を、実際に頼んだか (1 度きり)。ReviewPrompter が立てる。Swift: didRequestReviewAfterBest</summary>
+        public bool DidRequestReviewAfterBest { get; set; }
 
         /// <summary>
         /// レリック解放時 (階層10クリア後の初回ドラフト直前) の一度きりの説明オーバーレイを
@@ -193,6 +197,7 @@ namespace EscapeNine.Runtime
             HasSeenTutorial = GetBool(HasSeenTutorialKey, false);
             HasSeenTutorialV11 = GetBool(HasSeenTutorialV11Key, false);
             HasPlayedFirstGame = GetBool(HasPlayedFirstGameKey, false);
+            DidRequestReviewAfterBest = GetBool(DidRequestReviewAfterBestKey, false);
             HasSeenRelicIntro = GetBool(HasSeenRelicIntroKey, false);
             OneTapRetryEnabled = GetBool(OneTapRetryEnabledKey, true);
             HapticsEnabled = GetBool(HapticsEnabledKey, true);
@@ -263,6 +268,7 @@ namespace EscapeNine.Runtime
             SetBool(HasSeenTutorialKey, HasSeenTutorial);
             SetBool(HasSeenTutorialV11Key, HasSeenTutorialV11);
             SetBool(HasPlayedFirstGameKey, HasPlayedFirstGame);
+            SetBool(DidRequestReviewAfterBestKey, DidRequestReviewAfterBest);
             SetBool(HasSeenRelicIntroKey, HasSeenRelicIntro);
             SetBool(OneTapRetryEnabledKey, OneTapRetryEnabled);
             SetBool(HapticsEnabledKey, HapticsEnabled);
