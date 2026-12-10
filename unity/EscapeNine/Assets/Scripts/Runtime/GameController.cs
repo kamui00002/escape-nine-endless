@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using EscapeNine.Core;
 using EscapeNine.Runtime.Analytics;
+using EscapeNine.Runtime.Haptics;
 
 namespace EscapeNine.Runtime
 {
@@ -169,6 +170,7 @@ namespace EscapeNine.Runtime
         private RankingStore _ranking;
         private DailyChallengeStore _dailyChallenge;
         private AnalyticsService _analytics;
+        private HapticsService _haptics; // 振動 (B-2)。null なら何もしない
 
         // MARK: - 内部状態
         private Phase _phase = Phase.Idle;
@@ -221,7 +223,7 @@ namespace EscapeNine.Runtime
         /// App の Awake から呼ぶ依存注入。Conductor.OnBeat の購読もここで 1 回だけ行う。
         /// </summary>
         public void Configure(Conductor conductor, AudioDirector audio, PlayerState player, RankingStore ranking,
-            DailyChallengeStore dailyChallenge, AnalyticsService analytics)
+            DailyChallengeStore dailyChallenge, AnalyticsService analytics, HapticsService haptics = null)
         {
             if (_conductor != null) _conductor.OnBeat -= HandleBeat; // 再 Configure 安全
             _conductor = conductor;
@@ -230,6 +232,7 @@ namespace EscapeNine.Runtime
             _ranking = ranking;
             _dailyChallenge = dailyChallenge;
             _analytics = analytics;
+            _haptics = haptics;
             _conductor.OnBeat += HandleBeat;
         }
 
@@ -441,9 +444,11 @@ namespace EscapeNine.Runtime
             TimingGrade grade = _conductor.TimingGradeNow();
             if (!Session.SelectMove(position, grade))
             {
+                _haptics?.Impact(HapticStyle.Rigid); // Swift: GridCellView 動けないマス = rigid
                 OnUnavailableCellTapped?.Invoke(position);
                 return MoveRequestResult.Unavailable;
             }
+            _haptics?.Impact(HapticStyle.Medium); // Swift: GridCellView 押せるマス = medium
 
             if (!_firstMoveLogged)
             {
@@ -480,14 +485,23 @@ namespace EscapeNine.Runtime
             if (!Session.CanBindEnemy)
             {
                 // 拘束もできず動けもしない鬼のマス。隣の鬼は「動けるマス」なので知らせない (Swift: GridCellView の canMoveHere)
-                if (_phase == Phase.Playing && !Session.GetAvailableMoves().Contains(Session.EnemyPosition))
+                if (_phase == Phase.Playing)
                 {
-                    OnUnavailableCellTapped?.Invoke(Session.EnemyPosition);
+                    if (!Session.GetAvailableMoves().Contains(Session.EnemyPosition))
+                    {
+                        _haptics?.Impact(HapticStyle.Rigid);
+                        OnUnavailableCellTapped?.Invoke(Session.EnemyPosition);
+                    }
+                    else
+                    {
+                        _haptics?.Impact(HapticStyle.Medium); // 隣の鬼のマスは Swift では「押せるマス」(medium)
+                    }
                 }
                 return;
             }
 
             _audio.PlaySfx("skill");
+            _haptics?.Impact(HapticStyle.Medium);
             Session.BindEnemy();
             OnStateChanged?.Invoke();
         }
@@ -874,6 +888,7 @@ namespace EscapeNine.Runtime
                 OnCountdownTick?.Invoke(_startCountdownRemaining); // 3, 2, 1 の表示 (Swift: gameStartCountdown)
                 yield return new WaitForSeconds(1f);
                 _startCountdownRemaining--;
+                _haptics?.Impact(HapticStyle.Heavy); // Swift: 開始カウントダウンの 1 秒ごと = heavy
             }
 
             // GO! → プレイ開始。カウントの終わりと同時に入力を受け付ける (GO! の 0.5 秒は画面の表示だけ。Swift 97b9aa4)。
@@ -920,6 +935,7 @@ namespace EscapeNine.Runtime
                     TurnCountdown--;
                     bool isDeadline = TurnCountdown <= 0;
                     _audio.PlayCountdownTick(isDeadline);
+                    _haptics?.Impact(isDeadline ? HapticStyle.Heavy : HapticStyle.Light); // Swift: BeatEngine.onBeat
                     if (isDeadline)
                     {
                         if (Session.IsWaitingForFirstMove && Session.PendingPlayerMove == null)

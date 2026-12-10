@@ -36,6 +36,7 @@ namespace EscapeNine.Runtime
         /// <summary>全画面広告を出すかどうかと時機。画面は Ads.ShowInterstitial を直接呼ばず、ここを通す。</summary>
         public InterstitialGate Interstitials;
         public EscapeNine.Runtime.Review.ReviewPrompter Reviews; // 自己ベスト直後のレビュー依頼 (B-19)
+        public EscapeNine.Runtime.Haptics.HapticsService Haptics; // 振動 (B-2)
 
         /// <summary>
         /// 課金サービスの継ぎ目 (IAP groundwork)。現状は StubIapService (no-op、Editor/DevBuild のみ
@@ -125,6 +126,7 @@ namespace EscapeNine.Runtime
 #endif
             Interstitials = new InterstitialGate(Ads, Player, Analytics);
             Reviews = new EscapeNine.Runtime.Review.ReviewPrompter(Player);
+            Haptics = new EscapeNine.Runtime.Haptics.HapticsService(() => Player.HapticsEnabled);
             Ads.Initialize();
             // ATT はアプリ起動につき 1 回 (Awake は App シングルトン確立時にしか通らないため自然に once-only)。
             Ads.RequestTrackingAuthorization();
@@ -147,7 +149,7 @@ namespace EscapeNine.Runtime
 
             Game = GetComponent<GameController>();
             if (Game == null) Game = gameObject.AddComponent<GameController>();
-            Game.Configure(Conductor, Audio, Player, Ranking, DailyChallenge, Analytics);
+            Game.Configure(Conductor, Audio, Player, Ranking, DailyChallenge, Analytics, Haptics);
 
             // --- UI 構築 ---
             // 画面は Canvas/ScreenRoot 配下 (= App の子ではない) ため、screenRoot 経由で発見する。

@@ -194,7 +194,7 @@ namespace EscapeNine.Runtime.UI
             CreateDivider(card, 0.60f);
 
             // 触覚フィードバック (Swift: @AppStorage HapticsHelper.storageKey)
-            // 実際の振動制御 (HapticsHelper 相当) は Phase 4/juice 送り。永続化フラグのみ先行移植。
+            // 切り替えは HapticsService が毎回読む (B-2)。
             BuildToggleRow(card, "Haptics",
                 Loc.T("触覚フィードバック"),
                 Loc.T("ビート・タップ・衝突時に振動します"),

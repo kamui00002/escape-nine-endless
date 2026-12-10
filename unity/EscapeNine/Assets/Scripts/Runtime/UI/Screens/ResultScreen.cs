@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using EscapeNine.Core;
+using EscapeNine.Runtime.Haptics;
 using EscapeNine.Runtime.UI.Fx;
 
 namespace EscapeNine.Runtime.UI
@@ -144,7 +145,7 @@ namespace EscapeNine.Runtime.UI
             RectTransform oneTap = UIFactory.Panel(transform, "OneTapRetryLayer", new Color(0f, 0f, 0f, 0f));
             Button oneTapButton = oneTap.gameObject.AddComponent<Button>();
             oneTapButton.transition = Selectable.Transition.None; // 透明レイヤーなので視覚フィードバック無し
-            oneTapButton.onClick.AddListener(TriggerRetry);
+            oneTapButton.onClick.AddListener(() => TriggerRetry(HapticStyle.Light));
             _oneTapLayer = oneTap.gameObject;
 
             // ---- コンテンツはセーフエリア内に収める (SwiftUI では自動処理されていた部分) ----
@@ -375,7 +376,8 @@ namespace EscapeNine.Runtime.UI
                 App.I.Audio.PlaySfx("sfx_new_record");
             }
 
-            // Swift: onAppear の Haptic (win=heavy / lose=medium) は Phase 4 送り。
+            // Swift: onAppear の Haptic (win=heavy / lose=medium)
+            if (App.I != null) App.I.Haptics?.Impact(_data.IsVictory ? HapticStyle.Heavy : HapticStyle.Medium);
 
             // 全画面広告は毎回は出さない。出す回だけ、リザルトを 0.5 秒見せてから出す (Swift: ResultView.onAppear)
             _left = false;
@@ -760,9 +762,13 @@ namespace EscapeNine.Runtime.UI
         /// リトライ (巨大ボタン + ワンタップレイヤー共通)。Swift: onPlayAgain
         /// Phase 6a (デスクトップ): KeyboardInput.cs (R/Space/Enter) からも同処理を呼べるよう公開する。
         /// </summary>
-        public void TriggerRetry()
+        public void TriggerRetry() => TriggerRetry(HapticStyle.Heavy);
+
+        private void TriggerRetry(HapticStyle style)
         {
             if (App.I == null) return;
+
+            App.I.Haptics?.Impact(style); // Swift: 押した瞬間に鳴らす (もう一回 = heavy / ワンタップ = light)
 
             App.I.Analytics.LogRetryTapped(_data.Floor, Time.realtimeSinceStartup - _shownAtRealtime);
             App.I.Audio.PlaySfx("button_tap");
@@ -803,6 +809,8 @@ namespace EscapeNine.Runtime.UI
         {
             if (App.I == null) return;
 
+            App.I.Haptics?.Impact(HapticStyle.Light);
+
             App.I.Analytics.LogHomeTapped(_data.Floor);
             App.I.Audio.PlaySfx("button_tap");
             LeaveAfterPendingAd(() =>
@@ -820,7 +828,11 @@ namespace EscapeNine.Runtime.UI
         /// </summary>
         private void HandleShare()
         {
-            if (App.I != null) App.I.Audio.PlaySfx("button_tap");
+            if (App.I != null)
+            {
+                App.I.Haptics?.Impact(HapticStyle.Light); // Swift: HapticsHelper.impact(.light) が先
+                App.I.Audio.PlaySfx("button_tap");
+            }
 
             string text = ShareTextBuilder.Build(
                 _data.Floor,

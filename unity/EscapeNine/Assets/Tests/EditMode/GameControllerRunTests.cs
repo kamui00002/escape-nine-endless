@@ -14,6 +14,7 @@ using UnityEngine;
 using EscapeNine.Core;
 using EscapeNine.Runtime;
 using EscapeNine.Runtime.Analytics;
+using EscapeNine.Runtime.Haptics;
 using EscapeNine.Runtime.UI;
 
 namespace EscapeNine.Tests.EditMode
@@ -25,6 +26,7 @@ namespace EscapeNine.Tests.EditMode
         private PlayerState _player;
         private RankingStore _ranking;
         private DailyChallengeStore _daily;
+        private List<HapticStyle> _haptics;
 
         [SetUp]
         public void SetUp()
@@ -34,6 +36,7 @@ namespace EscapeNine.Tests.EditMode
             _player.Save();
             _ranking = new RankingStore();
             _daily = new DailyChallengeStore();
+            _haptics = new List<HapticStyle>();
 
             _go = new GameObject("GameControllerRunTests");
             var audio = _go.AddComponent<AudioDirector>();
@@ -41,7 +44,8 @@ namespace EscapeNine.Tests.EditMode
             var conductor = _go.AddComponent<Conductor>();
             Call(conductor, "Awake"); // EditMode では AddComponent しても Awake が呼ばれない
             _game = _go.AddComponent<GameController>();
-            _game.Configure(conductor, audio, _player, _ranking, _daily, _go.AddComponent<AnalyticsService>());
+            _game.Configure(conductor, audio, _player, _ranking, _daily, _go.AddComponent<AnalyticsService>(),
+                new HapticsService(() => _player.HapticsEnabled, _haptics.Add));
         }
 
         [TearDown]
@@ -235,6 +239,126 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(2, _game.Session.CurrentFloor);
             Assert.AreEqual(GameConfig.FloorTransitionCountdownBeats, _game.StartCountdownRemaining);
             CollectionAssert.AreEqual(new[] { 1, 0 }, RunStartCountdown(), "2 階からは 1 だけ数える");
+        }
+
+        // MARK: - 振動 (B-2。Swift: HapticsHelper を鳴らす 8 か所のうち GameController 側)
+
+        [Test]
+        public void Haptics_StartCountdown_HeavyEachSecond()
+        {
+            _player.DebugSkipStartCountdown = false;
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            _haptics.Clear();
+            RunStartCountdown();
+            CollectionAssert.AreEqual(new[] { HapticStyle.Heavy, HapticStyle.Heavy, HapticStyle.Heavy }, _haptics, "最初は 3 回");
+
+            ClearFloorNow();
+            _game.AdvanceToNextFloor();
+            _haptics.Clear();
+            RunStartCountdown();
+            CollectionAssert.AreEqual(new[] { HapticStyle.Heavy }, _haptics, "2 階からは 1 回");
+        }
+
+        [Test]
+        public void Haptics_Beats_LightThenHeavyAtDeadline_AbsorbedBeatIsSilent()
+        {
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard, 4);
+            _game.Session.PlayerPosition = 1;
+            _game.Session.EnemyPosition = 9;
+            _haptics.Clear();
+            Beats(1); // 開始直後の 1 拍は吸収される = 音も振動も無し
+            Assert.AreEqual(0, _haptics.Count, "吸収される拍は振動しない");
+
+            Beats(GameConfig.TurnCountdownBeats);
+            var expected = new List<HapticStyle>();
+            for (int i = 0; i < GameConfig.TurnCountdownBeats - 1; i++) expected.Add(HapticStyle.Light);
+            expected.Add(HapticStyle.Heavy);
+            CollectionAssert.AreEqual(expected, _haptics, "締切でない拍は light、締切の拍は heavy");
+        }
+
+        [Test]
+        public void Haptics_TapCells_MediumForAvailable_RigidForUnavailable()
+        {
+            StartAndAbsorbFirstBeat(1);
+            _haptics.Clear();
+            Assert.AreEqual(MoveRequestResult.Selected, _game.RequestMove(2));
+            Assert.AreEqual(MoveRequestResult.Unavailable, _game.RequestMove(9));
+            CollectionAssert.AreEqual(new[] { HapticStyle.Medium, HapticStyle.Rigid }, _haptics);
+        }
+
+        [Test]
+        public void Haptics_Off_NothingFires()
+        {
+            _player.HapticsEnabled = false;
+            StartAndAbsorbFirstBeat(1);
+            _game.RequestMove(2);
+            _game.RequestMove(9);
+            Beats(GameConfig.TurnCountdownBeats);
+            _player.DebugSkipStartCountdown = false;
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            RunStartCountdown();
+            Assert.AreEqual(0, _haptics.Count, "設定オフなら何も鳴らさない");
+        }
+
+        [Test]
+        public void Haptics_Paused_NothingFires()
+        {
+            StartAndAbsorbFirstBeat(1);
+            _game.PauseGame();
+            _haptics.Clear();
+            Beats(GameConfig.TurnCountdownBeats * 2);
+            _game.RequestMove(2); // 押せるマス
+            _game.RequestMove(9); // 動けないマス
+            Assert.AreEqual(0, _haptics.Count, "一時停止中は拍も押下も鳴らさない");
+        }
+
+        [Test]
+        public void Haptics_DuringStartCountdown_BeatsAreSilent()
+        {
+            _player.DebugSkipStartCountdown = false;
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            _haptics.Clear();
+            int before = _haptics.Count;
+            Beats(GameConfig.TurnCountdownBeats * 2);
+            Assert.AreEqual(before, _haptics.Count, "開始カウント中の拍では鳴らさない");
+        }
+
+        [Test]
+        public void Haptics_TapEnemy_NotAdjacent_RigidAndUnavailableEvent()
+        {
+            StartAndAbsorbFirstBeat(1); // プレイヤー 1・鬼 9 (隣でない)。勇者は拘束できない
+            var fired = new List<int>();
+            _game.OnUnavailableCellTapped += fired.Add;
+            _haptics.Clear();
+            _game.TapEnemy();
+            CollectionAssert.AreEqual(new[] { HapticStyle.Rigid }, _haptics);
+            CollectionAssert.AreEqual(new[] { 9 }, fired, "鬼のマスで 1 回だけ発火");
+        }
+
+        [Test]
+        public void Haptics_TapEnemy_Adjacent_MediumNoUnavailableEvent()
+        {
+            StartAndAbsorbFirstBeat(1);
+            _game.Session.EnemyPosition = 2; // プレイヤー 1 の隣
+            var fired = new List<int>();
+            _game.OnUnavailableCellTapped += fired.Add;
+            _haptics.Clear();
+            _game.TapEnemy();
+            CollectionAssert.AreEqual(new[] { HapticStyle.Medium }, _haptics);
+            Assert.AreEqual(0, fired.Count, "隣の鬼は動けるマスなので知らせない");
+        }
+
+        [Test]
+        public void Haptics_TapEnemy_Bind_Medium()
+        {
+            _game.StartNewRun(CharacterType.Elf, AILevel.Hard, 1);
+            _game.Session.PlayerPosition = 1;
+            _game.Session.EnemyPosition = 9;
+            Beats(1);
+            Assert.IsTrue(_game.Session.CanBindEnemy, "前提: エルフは拘束できる");
+            _haptics.Clear();
+            _game.TapEnemy();
+            CollectionAssert.AreEqual(new[] { HapticStyle.Medium }, _haptics);
         }
 
         // MARK: - 曲の始め方と速さ (Swift 998fd33: startGameMusicFromTop / setMusicTempo)
