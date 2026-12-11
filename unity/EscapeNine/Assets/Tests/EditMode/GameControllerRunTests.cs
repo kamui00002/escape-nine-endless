@@ -317,16 +317,18 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(0, _haptics.Count, "設定オフなら何も鳴らさない");
         }
 
-        // MARK: - 裏に回ったら止め、戻ったら続ける (Swift: AudioManager.didEnterBackground / willEnterForeground)
+        // MARK: - 裏に回ったら止め、戻っても止まったまま (Swift は戻ると自動で続ける。2026-12-11 持ち主の判断で変更)
 
         [Test]
-        public void Background_WhilePlaying_PausesThenResumesOnReturn()
+        public void Background_WhilePlaying_StaysPausedOnReturn()
         {
             StartAndAbsorbFirstBeat(1);
             _game.HandleAppBackgrounded(true);
             Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "裏に回ったら一時停止");
             _game.HandleAppBackgrounded(false);
-            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "戻ったら自動で再開");
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "戻っても一時停止のまま (メニューが見える)");
+            _game.ResumeGame();
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "「再開」で続く");
         }
 
         [Test]
@@ -340,7 +342,7 @@ namespace EscapeNine.Tests.EditMode
         }
 
         [Test]
-        public void Background_DuringStartCountdown_ResumesCountdown()
+        public void Background_DuringStartCountdown_StaysPausedThenResumesCountdown()
         {
             _player.DebugSkipStartCountdown = false;
             _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
@@ -348,8 +350,87 @@ namespace EscapeNine.Tests.EditMode
             _game.HandleAppBackgrounded(true);
             Assert.AreEqual(GameStatus.Paused, _game.Session.Status);
             _game.HandleAppBackgrounded(false);
-            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "戻ったらカウントが続く");
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "戻っても一時停止のまま");
+            _game.ResumeGame();
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "「再開」でカウントが続く");
             Assert.IsTrue(_game.IsGameStartCountdownActive, "開始カウントのまま");
+        }
+
+        // 戻ったあとに拍を進めても、ターンがふつうに進むか (2026-12-11 実機で「戻るとカウントが延々に続く」と報告)
+
+        /// <summary>裏に回して戻り、止まったまま拍が来ても進まないことを見てから「再開」し、再開直後に吸収される 1 拍を流す。</summary>
+        private void BackgroundAndReturn()
+        {
+            int countdown = _game.TurnCountdown;
+            int enemy = _game.Session.EnemyPosition;
+            _game.HandleAppBackgrounded(true);
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "前提: 裏に回ったら一時停止");
+            _game.HandleAppBackgrounded(false);
+            Beats(GameConfig.TurnCountdownBeats * 2);
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "戻っても一時停止のまま");
+            Assert.AreEqual(countdown, _game.TurnCountdown, "止まっている間はカウントが進まない");
+            Assert.AreEqual(enemy, _game.Session.EnemyPosition, "止まっている間は鬼も動かない");
+            _game.ResumeGame(); // メニューの「再開」
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "前提: 「再開」で続く");
+            Beats(1);
+            Assert.AreEqual(countdown, _game.TurnCountdown, "再開直後の 1 拍では減らさない・残りカウントは保つ");
+        }
+
+        [Test]
+        public void Background_BeforeFirstMove_KeepsWaitingForTheFirstTap()
+        {
+            StartAndAbsorbFirstBeat(4);
+            BackgroundAndReturn();
+            var s = _game.Session;
+
+            Beats(GameConfig.TurnCountdownBeats * 3);
+            Assert.AreEqual(GameStatus.Playing, s.Status, "最初の 1 手の前なら、戻っても待ち続ける (時間切れにしない)");
+            Assert.AreEqual(9, s.EnemyPosition, "待っている間は鬼も動かない");
+
+            _game.RequestMove(2);
+            Beats(GameConfig.TurnCountdownBeats);
+            Assert.AreEqual(2, s.PlayerPosition, "押せば次の締切で動く");
+            Assert.AreEqual(1, s.TurnCount);
+        }
+
+        [Test]
+        public void Background_AfterFirstMove_Floor4_TimesOut()
+        {
+            StartAndAbsorbFirstBeat(4);
+            _game.RequestMove(2);
+            Beats(GameConfig.TurnCountdownBeats);
+            Assert.AreEqual(1, _game.Session.TurnCount, "前提: 1 手目は動いた");
+
+            BackgroundAndReturn();
+            Beats(GameConfig.TurnCountdownBeats);
+            Assert.AreEqual(DefeatReason.TimeOut, _game.Session.LastDefeatReason, "戻ったあと何もしなければ時間切れで負け");
+        }
+
+        [Test]
+        public void Background_AfterFirstMove_Floor1_EnemyKeepsMoving()
+        {
+            StartAndAbsorbFirstBeat(1);
+            _game.RequestMove(2);
+            Beats(GameConfig.TurnCountdownBeats);
+            int enemy = _game.Session.EnemyPosition;
+            _game.Session.PlayerPosition = enemy == 9 ? 1 : 10 - enemy; // 次の一手で捕まらない離れたマスへ
+
+            BackgroundAndReturn();
+            Beats(GameConfig.TurnCountdownBeats);
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "1 階: 足踏み");
+            Assert.AreNotEqual(enemy, _game.Session.EnemyPosition, "戻ったあとも鬼は動く");
+        }
+
+        [Test]
+        public void Background_WithPendingMove_ResolvesAfterReturn()
+        {
+            StartAndAbsorbFirstBeat(4);
+            _game.RequestMove(2);
+            Beats(1);
+            BackgroundAndReturn();
+            Beats(GameConfig.TurnCountdownBeats - 1);
+            Assert.AreEqual(2, _game.Session.PlayerPosition, "裏に回る前に選んだマスへ、戻ったあとの締切で動く");
+            Assert.AreEqual(1, _game.Session.TurnCount);
         }
 
         [Test]
