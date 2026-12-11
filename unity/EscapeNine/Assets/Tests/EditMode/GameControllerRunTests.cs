@@ -317,6 +317,41 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreEqual(0, _haptics.Count, "設定オフなら何も鳴らさない");
         }
 
+        // MARK: - 裏に回ったら止め、戻ったら続ける (Swift: AudioManager.didEnterBackground / willEnterForeground)
+
+        [Test]
+        public void Background_WhilePlaying_PausesThenResumesOnReturn()
+        {
+            StartAndAbsorbFirstBeat(1);
+            _game.HandleAppBackgrounded(true);
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "裏に回ったら一時停止");
+            _game.HandleAppBackgrounded(false);
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "戻ったら自動で再開");
+        }
+
+        [Test]
+        public void Background_WhenManuallyPaused_StaysPausedOnReturn()
+        {
+            StartAndAbsorbFirstBeat(1);
+            _game.PauseGame();
+            _game.HandleAppBackgrounded(true);
+            _game.HandleAppBackgrounded(false);
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status, "手で止めていたなら戻っても止まったまま");
+        }
+
+        [Test]
+        public void Background_DuringStartCountdown_ResumesCountdown()
+        {
+            _player.DebugSkipStartCountdown = false;
+            _game.StartNewRun(CharacterType.Hero, AILevel.Hard);
+            Assert.IsTrue(_game.IsGameStartCountdownActive, "前提: 開始カウント中");
+            _game.HandleAppBackgrounded(true);
+            Assert.AreEqual(GameStatus.Paused, _game.Session.Status);
+            _game.HandleAppBackgrounded(false);
+            Assert.AreEqual(GameStatus.Playing, _game.Session.Status, "戻ったらカウントが続く");
+            Assert.IsTrue(_game.IsGameStartCountdownActive, "開始カウントのまま");
+        }
+
         [Test]
         public void Haptics_Paused_NothingFires()
         {

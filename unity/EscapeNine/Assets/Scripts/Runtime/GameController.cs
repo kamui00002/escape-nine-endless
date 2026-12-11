@@ -770,6 +770,31 @@ namespace EscapeNine.Runtime
             OnStateChanged?.Invoke();
         }
 
+        // 裏に回ったせいで止めたか (手で止めたときと区別する。Swift: AudioManager.didEnterBackground / willEnterForeground)
+        private bool _pausedByBackground;
+
+        /// <summary>アプリが裏に回った / 戻った。OnApplicationFocus は通知センターでも呼ばれるので使わない。</summary>
+        private void OnApplicationPause(bool paused) => HandleAppBackgrounded(paused);
+
+        /// <summary>
+        /// 裏に回ったら (遊び中・開始カウント中なら) 一時停止にし、戻ったら止めたものだけ再開する。
+        /// 手で止めていたときは戻っても止まったまま。
+        /// </summary>
+        public void HandleAppBackgrounded(bool backgrounded)
+        {
+            if (backgrounded)
+            {
+                if (_phase != Phase.Playing && _phase != Phase.StartCountdown) return;
+                PauseGame();
+                _pausedByBackground = _phase == Phase.Paused;
+            }
+            else if (_pausedByBackground)
+            {
+                _pausedByBackground = false;
+                ResumeGame();
+            }
+        }
+
         public void ResumeGame()
         {
             if (_phase != Phase.Paused) return;
