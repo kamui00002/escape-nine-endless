@@ -180,6 +180,23 @@ namespace EscapeNine.Tests.EditMode
             Assert.AreNotEqual(enemy, _game.Session.EnemyPosition, "鬼は動く");
         }
 
+        [Test]
+        public void EnemyWhiff_ShowsOnTheTurnThatClearsTheFloor()
+        {
+            // Swift (GameViewModel.swift:349-356): 空振りはクリア判定より前なので、クリアになるターンでも出る
+            StartAndAbsorbFirstBeat(1);
+            var s = _game.Session;
+            int planned = s.PlannedEnemyMove;
+            Assert.IsTrue(planned == 6 || planned == 8, "前提: 鬼 9 の一手は 6 か 8");
+            s.PlayerPosition = planned;          // 鬼が入ってくるマスにいて
+            s.TurnCount = s.MaxTurns - 1;        // このターンでクリアになる
+            _game.RequestMove(5);                // 5 へ逃げると、鬼は空振りする
+            Call(_game, "ResolveTurnNow");
+            Assert.IsTrue(_game.IsFloorClearPending, "前提: このターンで階クリア");
+            Assert.AreEqual(planned, s.EnemyPosition, "前提: 鬼は予告どおり動いた");
+            Assert.IsTrue(_game.ShowEnemyWhiff, "クリアのターンでも空振りが出る");
+        }
+
         // MARK: - 開始カウント (Swift 97b9aa4: GO! は表示だけ・2 階からは 1 拍)
 
         /// <summary>開始カウントを最後まで進める (EditMode ではコルーチンが最初の yield で止まるので、自分で回す)。</summary>

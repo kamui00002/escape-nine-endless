@@ -905,6 +905,15 @@ namespace EscapeNine.Runtime
             OnStateChanged?.Invoke();
         }
 
+        /// <summary>鬼がさっきまで自分のいたマスに入ったら near_miss 音と空振り表示 (Swift: showEnemyWhiff)。拘束中など鬼が動いていないときは出さない。</summary>
+        private void TriggerEnemyWhiffIfNeeded(int previousPlayerPosition, int previousEnemyPosition)
+        {
+            if (!CharacterFace.IsEnemyWhiff(previousPlayerPosition, previousEnemyPosition, Session.EnemyPosition)) return;
+            _audio.PlaySfx("sfx_near_miss");
+            ShowEnemyWhiff = true;
+            StartCoroutine(ClearEnemyWhiffAfterDelay());
+        }
+
         /// <summary>空振りの表示を enemyWhiffDisplaySeconds 後に解除し、盤面の顔を戻す (Swift: asyncAfter 相当)。</summary>
         private IEnumerator ClearEnemyWhiffAfterDelay()
         {
@@ -999,12 +1008,7 @@ namespace EscapeNine.Runtime
                     if (playerMoves) _audio.PlaySfx("move"); // 足踏みのときは鳴らさない (Swift: !isGraceIdle)
                     // ニアミス: 鬼がさっきまで自分のいたマスに入った (Swift: showEnemyWhiff)。
                     // 鬼が動いていない (拘束中など) ときは空振りにしない (Swift と同じ条件)。
-                    if (CharacterFace.IsEnemyWhiff(previousPlayerPosition, previousEnemyPosition, Session.EnemyPosition))
-                    {
-                        _audio.PlaySfx("sfx_near_miss");
-                        ShowEnemyWhiff = true;
-                        StartCoroutine(ClearEnemyWhiffAfterDelay());
-                    }
+                    TriggerEnemyWhiffIfNeeded(previousPlayerPosition, previousEnemyPosition);
                     TurnCountdown = EffectiveTurnBeats; // Swift: onBeat 側の turnCountdown リセット相当 + Phase 5b #16 刻の猶予
                     OnTurnResolved?.Invoke(result);
                     // Phase 5c: ボス階内で 2 ターンごとにパターンが切り替わる (Core が _bossPatternTurnCounter を
@@ -1014,6 +1018,8 @@ namespace EscapeNine.Runtime
 
                 case TurnResult.FloorCleared:
                     _audio.PlaySfx("move");
+                    // Swift (GameViewModel.swift:349-356) はクリア判定より前に空振りを判定するので、クリアのターンでも出る。
+                    TriggerEnemyWhiffIfNeeded(previousPlayerPosition, previousEnemyPosition);
                     _phase = Phase.FloorClear; // 以後の拍は無視 (Swift: pauseBGM でメトロノーム停止)
                     IsFloorClearPending = true;
 
@@ -1267,6 +1273,9 @@ namespace EscapeNine.Runtime
                 if (!existing.Contains(a.ToString())) newlyUnlocked.Add(a);
             }
             LastUnlockedAchievements = newlyUnlocked;
+            // Swift: AchievementManager.unlock が解除のたびに playSoundEffect(.skill)。Swift の checkAchievements は endGame
+            // (負けは 1.5 秒の演出のあと) で呼ばれ、Unity の EndGame も同じ時機なので、ここで 1 ラン 1 回鳴らす (eaten とは 1.5 秒離れる)。
+            if (newlyUnlocked.Count > 0) _audio.PlaySfx("skill");
 
             var merged = new HashSet<string>(existing);
             foreach (var a in achievements) merged.Add(a.ToString());
