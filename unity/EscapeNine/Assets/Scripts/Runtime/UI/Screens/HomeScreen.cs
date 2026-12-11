@@ -462,7 +462,7 @@ namespace EscapeNine.Runtime.UI
                 () => NavigateTo(ScreenId.Achievements, "achievements"));
             CreateSecondaryButton(parent, "HowToButton", Loc.T("遊び方"),
                 0.5f + pairW * 0.5f + pairGap * 0.5f, pairCy, pairW, h,
-                () => NavigateTo(ScreenId.Tutorial, "howto"));
+                () => NavigateTo(ScreenId.Tutorial, "howto", TutorialScreen.ReviewPayload));
 
             CreateSecondaryButton(parent, "SettingsButton", Loc.T("設定"), 0.5f, 0.550f - gap * 4, w, h,
                 () => NavigateTo(ScreenId.Settings, "settings"));
@@ -507,12 +507,12 @@ namespace EscapeNine.Runtime.UI
         }
 
         /// <summary>効果音 → 画面遷移の共通処理 (Swift: GameButton が内部で buttonTap を鳴らすのに対応)</summary>
-        private void NavigateTo(ScreenId id, string analyticsButton)
+        private void NavigateTo(ScreenId id, string analyticsButton, object payload = null)
         {
             // Swift: 画面遷移の前に eg_home_button_tapped を送る
             App.I.Analytics.LogHomeButtonTapped(analyticsButton);
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Router.Show(id);
+            App.I.Router.Show(id, payload);
         }
 
         /// <summary>

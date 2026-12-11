@@ -306,7 +306,7 @@ namespace EscapeNine.Runtime.UI
                 UITheme.Main, UITheme.Background, () =>
                 {
                     App.I.Audio.PlaySfx("button_tap");
-                    App.I.Router.Show(ScreenId.Tutorial);
+                    App.I.Router.Show(ScreenId.Tutorial, TutorialScreen.ReviewPayload);
                 });
             UIFactory.Place((RectTransform)btn.transform, 0.5f, 0.36f, 0.88f, 0.44f);
             // HD-2D (2026-07-07): Home の Play ボタンと同じくゴールドの縁取りで主役感を足す

@@ -129,11 +129,23 @@ namespace EscapeNine.Runtime.UI
             BuildNavButtons(safe);
         }
 
+        /// <summary>「遊び方」「設定のもう一度見る」など見直しで開くときに Router.Show へ渡す payload。</summary>
+        public const string ReviewPayload = "review";
+
+        /// <summary>
+        /// eg_tutorial_* を送るか。Swift は初回オンボーディング (OnboardingTutorialView) だけが送り、
+        /// ホームの「遊び方」(TutorialOverlayView) は eg_ を送らない。見直しで開いたときは送らない。
+        /// </summary>
+        public static bool ShouldLogAnalytics(object payload) => !(payload is string s && s == ReviewPayload);
+
+        private bool _logAnalytics = true;
+
         public override void OnShow(object payload)
         {
-            // Swift: onAppear で startTime 記録 + AnalyticsLogger.logTutorialStarted()。
+            // Swift: onAppear で startTime 記録 + AnalyticsLogger.logTutorialStarted() (初回オンボーディングのみ)。
             _startedAtRealtime = Time.realtimeSinceStartup;
-            App.I.Analytics.LogTutorialStarted();
+            _logAnalytics = ShouldLogAnalytics(payload);
+            if (_logAnalytics) App.I.Analytics.LogTutorialStarted();
             ResetPlayableState();
             ShowPage(0); // 再入時 (ホームの「遊び方」から何度でも開ける) は必ず 1 ページ目から
         }
@@ -613,7 +625,7 @@ namespace EscapeNine.Runtime.UI
         private void OnNextTapped()
         {
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Analytics.LogTutorialStepCompleted(_currentPage + 1, skipped: false);
+            if (_logAnalytics) App.I.Analytics.LogTutorialStepCompleted(_currentPage + 1, skipped: false);
             if (_currentPage >= _pages.Length - 1)
             {
                 Complete();
@@ -626,7 +638,7 @@ namespace EscapeNine.Runtime.UI
         private void OnSkipTapped()
         {
             App.I.Audio.PlaySfx("button_tap");
-            App.I.Analytics.LogTutorialStepCompleted(_currentPage + 1, skipped: true);
+            if (_logAnalytics) App.I.Analytics.LogTutorialStepCompleted(_currentPage + 1, skipped: true);
             Complete();
         }
 
@@ -637,7 +649,7 @@ namespace EscapeNine.Runtime.UI
         /// </summary>
         private void Complete()
         {
-            App.I.Analytics.LogTutorialComplete(Time.realtimeSinceStartup - _startedAtRealtime);
+            if (_logAnalytics) App.I.Analytics.LogTutorialComplete(Time.realtimeSinceStartup - _startedAtRealtime);
             var player = App.I.Player;
             if (player.CompleteTutorial())
             {

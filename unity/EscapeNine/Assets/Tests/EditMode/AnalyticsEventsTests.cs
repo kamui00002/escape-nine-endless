@@ -9,6 +9,7 @@ using EscapeNine.Core;
 using EscapeNine.Runtime;
 using EscapeNine.Runtime.Analytics;
 using EscapeNine.Runtime.IAP;
+using EscapeNine.Runtime.UI;
 
 namespace EscapeNine.Tests.EditMode
 {
@@ -33,6 +34,14 @@ namespace EscapeNine.Tests.EditMode
         {
             Object.DestroyImmediate(_go);
             PlayerPrefs.DeleteAll();
+        }
+
+        [Test]
+        public void Tutorial_ReviewOpen_DoesNotSendEgEvents_FirstRunDoes()
+        {
+            // Swift: eg_tutorial_* は初回オンボーディングだけ。「遊び方」の見直しは送らない
+            Assert.IsFalse(TutorialScreen.ShouldLogAnalytics(TutorialScreen.ReviewPayload));
+            Assert.IsTrue(TutorialScreen.ShouldLogAnalytics(null));
         }
 
         [Test]
