@@ -235,5 +235,6 @@
   "はじめる": "Start",
   "ミニ盤面で%lldターン逃げ切ると解放": "Survive %lld turns on the mini board to unlock",
   "ターン %lld / %lld": "Turn %1$lld / %2$lld",
-  "クリア!": "Clear!"
+  "クリア!": "Clear!",
+  "ハイスコアの保存にはネット接続が必要です": "Connect to the internet to save your high score"
 }

@@ -18,6 +18,7 @@ using UnityEngine.UI;
 using TMPro;
 using EscapeNine.Core;
 using EscapeNine.Runtime.Haptics;
+using EscapeNine.Runtime.Ranking;
 using EscapeNine.Runtime.UI.Fx;
 
 namespace EscapeNine.Runtime.UI
@@ -66,6 +67,7 @@ namespace EscapeNine.Runtime.UI
         private TextMeshProUGUI _nearMissLabel;         // 「あと1マスで生存だった!」
         private TextMeshProUGUI _elapsedLabel;
         private TextMeshProUGUI _goalLabel;             // 次の目標
+        private TextMeshProUGUI _offlineNoteLabel;      // 「ハイスコアの保存にはネット接続が必要です」(カードの下)
         private GameObject _oneTapLayer;        // ワンタップリトライ用透明レイヤー
         private RectTransform _toast;
         private TextMeshProUGUI _toastLabel;
@@ -208,8 +210,11 @@ namespace EscapeNine.Runtime.UI
             // 置かないと中身がカードいっぱいに重なったままになり、重なり監査 (BuildUI 直後の状態を見る) が NG になる。
             LayoutStatsCard(showBoard: true, showReason: true, showNearMiss: true, showElapsed: true, showGoal: true);
 
-            // TODO(Phase 3): Firebase 未サインイン時の「ハイスコアの保存にはネット接続が必要です」
-            //                注記 (Swift: firebaseService.isSignedIn)。Firebase 導入時に追加。
+            // アカウントが無い (一度もサインインできていない) ときだけ、成績の欄の下に小さく出す
+            // (Swift: !firebaseService.isSignedIn。位置は LayoutStatsCard がカードの下に合わせる)。
+            _offlineNoteLabel = UIFactory.Label(safe, "OfflineNote", Loc.T("ハイスコアの保存にはネット接続が必要です"),
+                28, UITheme.WithAlpha(UITheme.TextColor, 0.7f));
+            LayoutStatsCard(showBoard: true, showReason: true, showNearMiss: true, showElapsed: true, showGoal: true);
 
             // ---- 巨大リトライボタン (Swift: buttonSection の主役、height 96 相当) ----
             // Swift は available→success の対角グラデーション + glow。単色 (中間色) に簡略化 (Phase 4)。
@@ -272,6 +277,8 @@ namespace EscapeNine.Runtime.UI
         private const float NearMissRowHeight = 0.04f;
         private const float ElapsedRowHeight = 0.032f;
         private const float GoalRowHeight = 0.04f;
+        private const float OfflineNoteHeight = 0.03f;
+        private const float OfflineNoteGap = 0.006f;
         /// <summary>盤面を置く領域 (カードの幅に対する比率)。中の盤面はこの領域に収まる正方形。</summary>
         private const float BoardAreaCenterX = 0.735f;
         private const float BoardAreaWidth = 0.43f;
@@ -334,12 +341,20 @@ namespace EscapeNine.Runtime.UI
                 PlaceRow((RectTransform)_goalLabel.transform, 0.5f, y, 0.92f, GoalRowHeight);
             }
 
+            // カードのすぐ下 (カードの下端は上で決めた height から)。リトライボタンの上端 (0.355) より上に収まる。
+            if (_offlineNoteLabel != null)
+                UIFactory.Place((RectTransform)_offlineNoteLabel.transform, 0.5f,
+                    CardTop - height - OfflineNoteGap - OfflineNoteHeight * 0.5f, CardWidth, OfflineNoteHeight);
+
             _defeatLabel.gameObject.SetActive(showReason);
             _defeatBoard.Rect.gameObject.SetActive(showBoard);
             _nearMissLabel.gameObject.SetActive(showNearMiss);
             _elapsedLabel.gameObject.SetActive(showElapsed);
             _goalLabel.gameObject.SetActive(showGoal);
         }
+
+        /// <summary>アカウントが無いとき (または通信の部品が無いとき) だけ注記を出す。</summary>
+        public static bool ShouldShowOfflineNote(OnlineRankingService online) => online == null || !online.HasAccount;
 
         /// <summary>
         /// 枠線 (Swift: RoundedRectangle().stroke() 相当の簡易版)。
@@ -574,6 +589,7 @@ namespace EscapeNine.Runtime.UI
             if (showGoal) _goalLabel.text = goal;
 
             LayoutStatsCard(showBoard, showReason, showNearMiss, showElapsed, showGoal);
+            _offlineNoteLabel.gameObject.SetActive(ShouldShowOfflineNote(App.I != null ? App.I.OnlineRanking : null));
 
             // ワンタップリトライ (Swift: oneTapRetryEnabled && result == .lose。設定画面と同一キーを共有)
             bool oneTap = !win && App.I != null && App.I.Player != null && App.I.Player.OneTapRetryEnabled;

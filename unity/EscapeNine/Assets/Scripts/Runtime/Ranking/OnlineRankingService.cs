@@ -82,6 +82,12 @@ namespace EscapeNine.Runtime.Ranking
         // MARK: - Public API
 
         /// <summary>
+        /// この端末にアカウント (匿名UID) があるか。メモリに UID があるか、保存済みの firebaseLocalId があれば true。
+        /// 一度でもサインインできた端末はオフラインでも true (Swift: FirebaseService.isSignedIn 相当)。
+        /// </summary>
+        public bool HasAccount => !string.IsNullOrEmpty(_uid) || !string.IsNullOrEmpty(PlayerPrefs.GetString(LocalIdPrefsKey, ""));
+
+        /// <summary>
         /// 認証済み (idToken/UID 保持済み) を保証する。未認証なら refresh_token → (失敗時のみ) signUp の順で
         /// 試行する。複数箇所から同時に呼ばれても signUp/refresh は 1 回しか実行しない (キューイング)。
         /// </summary>
