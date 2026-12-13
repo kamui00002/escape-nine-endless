@@ -242,7 +242,7 @@ namespace EscapeNine.Runtime.UI
                 subBg, UITheme.TextColor, HandleHome);
             UIFactory.Place((RectTransform)homeButton.transform, 0.725f, 0.21f, 0.42f, 0.055f);
 
-            // ---- トースト (「コピーしました」。シェア = クリップボードコピーの Phase 2 簡略化に伴う通知) ----
+            // ---- トースト (「コピーしました」。共有シートを出せない Editor・Mac でシェアを押したときの通知) ----
             _toast = UIFactory.Panel(safe, "Toast", UITheme.WithAlpha(Color.black, 0.75f));
             UIFactory.Place(_toast, 0.5f, 0.115f, 0.5f, 0.045f);
             _toastLabel = UIFactory.Label(_toast, "Label", Loc.T("コピーしました"), 32, UITheme.GoldText);
@@ -837,10 +837,9 @@ namespace EscapeNine.Runtime.UI
         }
 
         /// <summary>
-        /// シェア。Swift は UIActivityViewController (ネイティブ共有シート) だが、
-        /// Unity 標準にネイティブ共有 API が無いため Phase 2 では
-        /// 「クリップボードへコピー + トースト」に簡略化する。
-        /// テキスト生成は Core の ShareTextBuilder (Swift と同一出力の純関数) に委譲。
+        /// シェア。Swift: ResultView の .sheet で ShareSheet (UIActivityViewController) を出す。
+        /// 順番は 振動 → 音 → eg_share_tapped → 文を作る → 共有シート。
+        /// 共有シートを出せない環境 (Editor・Mac) のときだけ、クリップボードコピー + 「コピーしました」。
         /// </summary>
         private void HandleShare()
         {
@@ -848,21 +847,36 @@ namespace EscapeNine.Runtime.UI
             {
                 App.I.Haptics?.Impact(HapticStyle.Light); // Swift: HapticsHelper.impact(.light) が先
                 App.I.Audio.PlaySfx("button_tap");
-                App.I.Analytics.LogShareTapped(_data.Floor); // Swift: 振動 → logShareTapped → シート
             }
 
-            string text = ShareTextBuilder.Build(
-                _data.Floor,
-                _data.ElapsedSeconds,
-                _data.IsVictory,
-                _data.PlayerPosition,
-                _data.EnemyPosition);
+            RunShare(_data.Floor, _data.ElapsedSeconds, _data.IsVictory, _data.PlayerPosition, _data.EnemyPosition,
+                App.I != null ? App.I.Analytics : null,
+                App.I != null ? App.I.Share : null,
+                text => GUIUtility.systemCopyBuffer = text,
+                ShowToast);
+        }
 
-            GUIUtility.systemCopyBuffer = text;
-            ShowToast(Loc.T("コピーしました"));
+        /// <summary>
+        /// HandleShare の中身 (振動・音のあと)。テストできるよう依存を引数で受ける。
+        /// 返り値: 共有シートを出せたら true。
+        /// </summary>
+        public static bool RunShare(
+            int floor, double elapsedSeconds, bool isVictory, int playerPosition, int enemyPosition,
+            EscapeNine.Runtime.Analytics.AnalyticsService analytics,
+            EscapeNine.Runtime.Share.IShareService share,
+            Action<string> copy,
+            Action<string> toast)
+        {
+            analytics?.LogShareTapped(floor); // Swift: 振動 → logShareTapped → シート
 
-            // TODO(Phase 3/6): iOS ネイティブ共有シート (UIActivityViewController) の
-            //                  ネイティブプラグイン連携に置き換える。
+            string text = ShareTextBuilder.Build(floor, elapsedSeconds, isVictory, playerPosition, enemyPosition);
+
+            if (share != null && share.ShareText(text)) return true;
+
+            // 共有シートを出せない環境 (Editor・Mac) だけ、コピー + トースト
+            copy(text);
+            toast(Loc.T("コピーしました"));
+            return false;
         }
 
         // MARK: - トースト
