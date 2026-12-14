@@ -559,12 +559,14 @@ namespace EscapeNine.Runtime.UI
             _dailyMainLabel = btn.GetComponentInChildren<TextMeshProUGUI>();
             if (_dailyMainLabel != null)
             {
-                UIFactory.Place((RectTransform)_dailyMainLabel.transform, 0.42f, 0.66f, 0.8f, 0.55f);
+                // 2 行の間を空ける (2026-12-15): iPad はカードが字に比べて低く、旧 0.66 / 0.24 では 2 行の字がほぼ接していた。
+                // 中心の差を 0.42 → 0.50 (iPad で旧 iPhone と同じ間隔) にし、枠どうしも重ならない高さにする
+                UIFactory.Place((RectTransform)_dailyMainLabel.transform, 0.42f, 0.70f, 0.8f, 0.5f);
                 _dailyMainLabel.alignment = TextAlignmentOptions.Left; // TextAnchor.MiddleLeft 相当 (UIFactory.ToTmpAlignment と同じ対応)
             }
             _dailySubLabel = UIFactory.Label(rt, "SubLabel", Loc.T("毎日新しい挑戦"), 30,
                 UITheme.WithAlpha(UITheme.TextColor, 0.6f), TextAnchor.MiddleLeft);
-            UIFactory.Place((RectTransform)_dailySubLabel.transform, 0.42f, 0.24f, 0.8f, 0.4f);
+            UIFactory.Place((RectTransform)_dailySubLabel.transform, 0.42f, 0.20f, 0.8f, 0.36f);
 
             // NEW バッジ (Swift: 未クリア時のみ赤地白文字。表示可否は RefreshDailyChallengeButton で切替)
             _dailyNewBadge = UIFactory.ColorRect(rt, "NewBadge", Color.red).gameObject;
